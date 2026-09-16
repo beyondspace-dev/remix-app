@@ -97,7 +97,7 @@ jobs:
           $releaseNotes = @"
           ### Device Owner provisioning QR
 
-          ![Device Owner provisioning QR]($qrUrl)
+          <img src="$qrUrl" alt="Device Owner provisioning QR" width="200px"/>
           "@
 
           Copy-Item $apk $releaseApk
