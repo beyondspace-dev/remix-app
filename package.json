@@ -7,7 +7,7 @@
   "packageManager": "pnpm@10.13.1",
   "scripts": {
     "build": "pnpm -r --if-present build",
-    "typecheck": "pnpm -r --if-present typecheck",
+    "typecheck": "pnpm -r --if-present typecheck && tsc -p scripts/tsconfig.json --noEmit",
     "dev:app": "pnpm --filter @remixapp/app dev",
     "dev:example": "pnpm --filter remixapp-example dev",
     "dev:cli": "pnpm --filter @remixapp/cli exec tsup --watch",
@@ -23,10 +23,10 @@
     "build:example:unpack": "pnpm --filter remixapp-example build:unpack",
     "cap:sync": "pnpm --filter @remixapp/app cap:sync",
     "android": "pnpm --filter @remixapp/app android",
-    "android:dev": "node scripts/android-dev.mjs",
+    "android:dev": "tsx scripts/android/android-dev.ts",
     "android:build": "pnpm --filter @remixapp/app android:build",
-    "android:install": "node scripts/install-android-app.mjs",
-    "android:install:all": "node scripts/install-android-app.mjs --all",
+    "android:install": "tsx scripts/android/install-android-app.ts",
+    "android:install:all": "tsx scripts/android/install-android-app.ts --all",
     "android:update": "pnpm run build:app & pnpm cap:sync & pnpm run android:build & pnpm run android:install",
     "changeset": "changeset",
     "changeset:status": "changeset status",
@@ -35,9 +35,12 @@
     "release:sync": "node scripts/release/versions.mjs sync"
   },
   "devDependencies": {
+    "@remixapp/manager": "workspace:*",
     "@changesets/cli": "^2.31.1",
+    "@types/node": "^24.0.0",
     "concurrently": "^10.0.5",
     "qrcode": "^1.5.4",
+    "tsx": "^4.23.13",
     "typescript": "^5.8.3"
   },
   "pnpm": {

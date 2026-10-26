@@ -13,6 +13,11 @@ export interface RunResult {
   stderr: string;
 }
 
+export interface RunAdbOptions {
+  allowFailure?: boolean;
+  stdio?: "inherit" | "pipe";
+}
+
 export class ManagerError extends Error {
   constructor(message: string) {
     super(message);
@@ -61,7 +66,7 @@ export function resolveAdb(): string {
 export function runAdb(
   command: string,
   args: string[],
-  options: { allowFailure?: boolean } = {},
+  options: RunAdbOptions = {},
 ): RunResult {
   const { executable, executableArgs, useWindowsShell } = prepareCommand(
     command,
@@ -70,7 +75,7 @@ export function runAdb(
   const result = spawnSync(executable, executableArgs, {
     encoding: "utf8",
     shell: useWindowsShell,
-    stdio: "pipe",
+    stdio: options.stdio ?? "pipe",
     windowsHide: true,
   });
 
@@ -91,6 +96,32 @@ export function runAdb(
   }
 
   return { status, stdout, stderr };
+}
+
+export function reverseTcpPort(
+  adbPath: string,
+  deviceSerial: string,
+  port: number,
+): void {
+  runAdb(adbPath, [
+    "-s",
+    deviceSerial,
+    "reverse",
+    `tcp:${port}`,
+    `tcp:${port}`,
+  ]);
+}
+
+export function removeReverseTcpPort(
+  adbPath: string,
+  deviceSerial: string,
+  port: number,
+): void {
+  runAdb(
+    adbPath,
+    ["-s", deviceSerial, "reverse", "--remove", `tcp:${port}`],
+    { allowFailure: true },
+  );
 }
 
 export function spawnAdb(

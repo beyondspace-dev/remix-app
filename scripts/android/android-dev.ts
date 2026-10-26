@@ -1,27 +1,24 @@
 #!/usr/bin/env node
 
-import { spawn } from "node:child_process";
-import {
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  listAndroidDevices,
+  installAndLaunchAndroidHost,
+  listDevices,
+  removeReverseTcpPort,
   resolveAdb,
-  run,
+  reverseTcpPort,
   selectAndroidDevice,
-} from "../packages/cli/android-tools/index.mjs";
-import { installAndLaunchAndroidHost } from "./android-host.mjs";
+  type AndroidDevice,
+} from "@remixapp/manager";
 
 const HOST = "127.0.0.1";
 const PORT = 5173;
-const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
+const root = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const appDir = path.join(root, "packages", "app");
 const androidDir = path.join(appDir, "android");
 const generatedSourceDir = path.join(
@@ -41,39 +38,36 @@ const pnpm = pnpmCli
 const pnpmArgs = pnpmCli ? [pnpmCli] : [];
 const gradle = process.platform === "win32" ? "gradlew.bat" : "./gradlew";
 
-let vite;
-let adb;
-let device;
+let vite: ChildProcess | undefined;
+let adbPath: string | undefined;
+let device: AndroidDevice | undefined;
 let reverseInstalled = false;
-let requestedExitCode;
+let requestedExitCode: number | undefined;
 
 try {
-  adb = resolveAdb();
-  const devices = listAndroidDevices(adb);
-  device = await selectAndroidDevice(devices);
+  adbPath = resolveAdb();
+  device = await selectAndroidDevice(listDevices(adbPath));
   console.log(`Using Android device: ${device.serial}`);
 
-  run(pnpm, [...pnpmArgs, "--filter", "@remixapp/app...", "build"], {
+  runCommand(pnpm, [...pnpmArgs, "--filter", "@remixapp/app...", "build"], {
     cwd: root,
-    stdio: "inherit",
   });
-  run(pnpm, [...pnpmArgs, "--filter", "@remixapp/app", "cap:sync"], {
+  runCommand(pnpm, [...pnpmArgs, "--filter", "@remixapp/app", "cap:sync"], {
     cwd: root,
-    stdio: "inherit",
   });
 
   createLiveReloadSource();
-  run(
+  runCommand(
     gradle,
     [
       ":app:assembleLiveReload",
       `-PremixLiveReloadSourceDir=${generatedSourceDir}`,
     ],
-    { cwd: androidDir, stdio: "inherit" },
+    { cwd: androidDir },
   );
 
-  const apk = findLiveReloadApk();
-  run(adb, ["-s", device.serial, "reverse", `tcp:${PORT}`, `tcp:${PORT}`]);
+  const apkPath = findLiveReloadApk();
+  reverseTcpPort(adbPath, device.serial, PORT);
   reverseInstalled = true;
 
   vite = spawn(
@@ -99,7 +93,11 @@ try {
   installSignalHandlers();
   await waitForServer(vite);
 
-  installAndLaunchAndroidHost(adb, device.serial, apk);
+  installAndLaunchAndroidHost({
+    adbPath,
+    deviceSerial: device.serial,
+    apkPath,
+  });
 
   console.log(`Live reload ready on ${device.serial}. Press Ctrl+C to stop.`);
   const code = await viteExit;
@@ -110,10 +108,8 @@ try {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
 } finally {
-  if (reverseInstalled && adb && device) {
-    run(adb, ["-s", device.serial, "reverse", "--remove", `tcp:${PORT}`], {
-      allowFailure: true,
-    });
+  if (reverseInstalled && adbPath && device) {
+    removeReverseTcpPort(adbPath, device.serial, PORT);
   }
 
   if (requestedExitCode !== undefined) {
@@ -121,7 +117,7 @@ try {
   }
 }
 
-function createLiveReloadSource() {
+function createLiveReloadSource(): void {
   const mainConfigPath = path.join(
     androidDir,
     "app",
@@ -130,7 +126,9 @@ function createLiveReloadSource() {
     "assets",
     "capacitor.config.json",
   );
-  const config = JSON.parse(readFileSync(mainConfigPath, "utf8"));
+  const config = JSON.parse(readFileSync(mainConfigPath, "utf8")) as {
+    server?: Record<string, unknown>;
+  };
   config.server = {
     ...config.server,
     url: `http://${HOST}:${PORT}`,
@@ -154,7 +152,7 @@ function createLiveReloadSource() {
   );
 }
 
-function findLiveReloadApk() {
+function findLiveReloadApk(): string {
   const outputDir = path.join(
     androidDir,
     "app",
@@ -172,8 +170,11 @@ function findLiveReloadApk() {
   return apks[0];
 }
 
-function findFiles(directory, accept) {
-  const matches = [];
+function findFiles(
+  directory: string,
+  accept: (name: string) => boolean,
+): string[] {
+  const matches: string[] = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const entryPath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
@@ -185,13 +186,13 @@ function findFiles(directory, accept) {
   return matches;
 }
 
-function waitForServer(child) {
+function waitForServer(child: ChildProcess): Promise<void> {
   return new Promise((resolve, reject) => {
     const timeoutAt = Date.now() + 30_000;
-    let timer;
+    let timer: NodeJS.Timeout | undefined;
 
-    const onExit = (code) => {
-      clearTimeout(timer);
+    const onExit = (code: number | null) => {
+      if (timer) clearTimeout(timer);
       reject(new Error(`Vite exited before startup with code ${code ?? 1}.`));
     };
     child.once("exit", onExit);
@@ -218,18 +219,53 @@ function waitForServer(child) {
   });
 }
 
-function waitForExit(child) {
-  return new Promise((resolve) => child.once("exit", resolve));
+function waitForExit(child: ChildProcess): Promise<number | null> {
+  return new Promise((resolve) => {
+    child.once("exit", (code) => resolve(code));
+  });
 }
 
-function installSignalHandlers() {
+function installSignalHandlers(): void {
   process.once("SIGINT", () => stop(130));
   process.once("SIGTERM", () => stop(143));
 }
 
-function stop(exitCode) {
+function stop(exitCode: number): void {
   requestedExitCode = exitCode;
   if (vite && !vite.killed) {
     vite.kill();
   }
+}
+
+function runCommand(
+  command: string,
+  args: string[],
+  options: { cwd: string },
+): void {
+  const useWindowsShell =
+    process.platform === "win32" && /\.(?:bat|cmd)$/i.test(command);
+  const executable = useWindowsShell
+    ? [command, ...args].map(quoteWindowsShellArg).join(" ")
+    : command;
+  const result = spawnSync(executable, useWindowsShell ? [] : args, {
+    cwd: options.cwd,
+    shell: useWindowsShell,
+    stdio: "inherit",
+  });
+
+  if (result.error) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    throw new Error(
+      `Command failed with code ${result.status ?? 1}: ${command} ${args.join(" ")}`,
+    );
+  }
+}
+
+function quoteWindowsShellArg(value: string): string {
+  if (!/[\s"&|<>^()]/.test(value)) {
+    return value;
+  }
+  return `"${value.replaceAll('"', '""')}"`;
 }

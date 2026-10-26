@@ -1,15 +1,17 @@
+import { createInterface } from "node:readline/promises";
+
 import {
   AdbDeviceFrameDecoder,
   parseAdbDeviceList,
   parseDeviceOwner,
   parsePackageVersion,
   type AndroidDevice,
-} from "./device-parser.mjs";
+} from "./device-parser.js";
 import { ManagerError, runAdb, spawnAdb } from "./adb.js";
 
 const REMIX_APP_ID = "com.fainthit.remix";
 
-export type { AndroidDevice } from "./device-parser.mjs";
+export type { AndroidDevice } from "./device-parser.js";
 
 export interface RemixAppStatus {
   installed: boolean;
@@ -30,6 +32,69 @@ export interface WatchDevicesOptions {
 
 export function listDevices(adbPath: string): AndroidDevice[] {
   return parseAdbDeviceList(runAdb(adbPath, ["devices", "-l"]).stdout);
+}
+
+export function getReadyDevices(devices: AndroidDevice[]): AndroidDevice[] {
+  return devices.filter((device) => device.state === "device");
+}
+
+export async function selectAndroidDevice(
+  devices: AndroidDevice[],
+  requestedSerial?: string,
+): Promise<AndroidDevice> {
+  const readyDevices = getReadyDevices(devices);
+
+  if (requestedSerial) {
+    const requested = readyDevices.find(
+      (device) => device.serial === requestedSerial,
+    );
+    if (!requested) {
+      throw new ManagerError(
+        `ADB device not found or not ready: ${requestedSerial}\nConnected devices: ${formatDeviceSerials(readyDevices)}`,
+      );
+    }
+    return requested;
+  }
+
+  if (readyDevices.length === 0) {
+    throw new ManagerError("No connected adb devices found.");
+  }
+
+  if (readyDevices.length === 1) {
+    return readyDevices[0];
+  }
+
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    throw new ManagerError(
+      `Multiple Android devices are connected. Specify one with --device <serial>.\nConnected devices: ${formatDeviceSerials(readyDevices)}`,
+    );
+  }
+
+  console.log("Connected Android devices:\n");
+  readyDevices.forEach((device, index) => {
+    console.log(`  ${index + 1}) ${formatDevice(device)}`);
+  });
+  console.log();
+
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    while (true) {
+      const answer = await prompt.question(
+        `Select device [1-${readyDevices.length}]: `,
+      );
+      const selectedIndex = Number(answer.trim()) - 1;
+      if (
+        Number.isInteger(selectedIndex) &&
+        selectedIndex >= 0 &&
+        selectedIndex < readyDevices.length
+      ) {
+        return readyDevices[selectedIndex];
+      }
+      console.log(`Enter a number between 1 and ${readyDevices.length}.`);
+    }
+  } finally {
+    prompt.close();
+  }
 }
 
 export function inspectDevice(
@@ -162,4 +227,12 @@ function shell(
     { allowFailure },
   );
   return result.stdout.trim();
+}
+
+function formatDevice(device: AndroidDevice): string {
+  return device.model ? `${device.serial}  ${device.model}` : device.serial;
+}
+
+function formatDeviceSerials(devices: AndroidDevice[]): string {
+  return devices.map((device) => device.serial).join(", ") || "none";
 }

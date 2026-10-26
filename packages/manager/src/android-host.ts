@@ -1,22 +1,28 @@
-import { run } from "../packages/cli/android-tools/index.mjs";
+import { ManagerError, runAdb } from "./adb.js";
 
 const ANDROID_HOST_APP_ID = "com.fainthit.remix";
 const ANDROID_HOST_ACTIVITY = `${ANDROID_HOST_APP_ID}/.MainActivity`;
 const ANDROID_HOST_ADMIN = `${ANDROID_HOST_APP_ID}/.RemixDeviceAdminReceiver`;
 
+export interface InstallAndLaunchAndroidHostOptions {
+  adbPath: string;
+  deviceSerial: string;
+  apkPath: string;
+  setDeviceOwner?: boolean;
+}
+
 export function installAndLaunchAndroidHost(
-  adb,
-  deviceSerial,
-  apkPath,
-  setDeviceOwner = false,
-) {
-  run(adb, ["-s", deviceSerial, "install", "-r", apkPath], {
+  options: InstallAndLaunchAndroidHostOptions,
+): void {
+  const { adbPath, deviceSerial, apkPath, setDeviceOwner = false } = options;
+
+  runAdb(adbPath, ["-s", deviceSerial, "install", "-r", apkPath], {
     stdio: "inherit",
   });
   if (setDeviceOwner) {
-    ensureDeviceOwner(adb, deviceSerial);
+    ensureDeviceOwner(adbPath, deviceSerial);
   }
-  run(adb, [
+  runAdb(adbPath, [
     "-s",
     deviceSerial,
     "shell",
@@ -24,7 +30,7 @@ export function installAndLaunchAndroidHost(
     "force-stop",
     ANDROID_HOST_APP_ID,
   ]);
-  run(adb, [
+  runAdb(adbPath, [
     "-s",
     deviceSerial,
     "shell",
@@ -35,16 +41,22 @@ export function installAndLaunchAndroidHost(
   ]);
 }
 
-function ensureDeviceOwner(adb, deviceSerial) {
+function ensureDeviceOwner(adbPath: string, deviceSerial: string): void {
   const listOwners = () =>
-    run(adb, ["-s", deviceSerial, "shell", "dpm", "list-owners"]).stdout;
+    runAdb(adbPath, [
+      "-s",
+      deviceSerial,
+      "shell",
+      "dpm",
+      "list-owners",
+    ]).stdout;
 
   if (isAndroidHostDeviceOwner(listOwners())) {
     return;
   }
 
-  run(
-    adb,
+  runAdb(
+    adbPath,
     [
       "-s",
       deviceSerial,
@@ -57,11 +69,11 @@ function ensureDeviceOwner(adb, deviceSerial) {
   );
 
   if (!isAndroidHostDeviceOwner(listOwners())) {
-    throw new Error(`Device Owner setup failed: ${ANDROID_HOST_ADMIN}`);
+    throw new ManagerError(`Device Owner setup failed: ${ANDROID_HOST_ADMIN}`);
   }
 }
 
-export function isAndroidHostDeviceOwner(output) {
+export function isAndroidHostDeviceOwner(output: string): boolean {
   return output
     .split(/\r?\n/)
     .some(

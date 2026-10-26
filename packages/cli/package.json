@@ -21,8 +21,7 @@
   },
   "files": [
     "index.js",
-    "dist",
-    "android-tools"
+    "dist"
   ],
   "publishConfig": {
     "access": "public"

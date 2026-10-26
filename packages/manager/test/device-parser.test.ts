@@ -6,7 +6,7 @@ import {
   parseAdbDeviceList,
   parseDeviceOwner,
   parsePackageVersion,
-} from "../src/device-parser.mjs";
+} from "../src/device-parser.js";
 
 test("parses every ADB device state and long-list metadata", () => {
   assert.deepEqual(
