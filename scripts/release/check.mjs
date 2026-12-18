@@ -35,7 +35,12 @@ const steps = [
   ]),
 
   ...(hasPendingChangesets
-    ? [pnpmStep("changesets", ["exec", "changeset", "status"])]
+    ? [pnpmStep("changesets", [
+        "exec",
+        "changeset",
+        "status",
+        "--since=origin/main",
+      ])]
     : []),
 
   pnpmStep("build package contracts", [
