@@ -119,10 +119,13 @@ See [RemixAppContext](docs/reference/context.md) and [Project lifecycle](docs/co
 | `@remixapp/create` | Project generator | During project creation |
 | `@remixapp/core` | Capacitor and Android native bridge | No |
 | `@remixapp/runtime` | Shared internal Host runtime | No |
+| `@remixapp/manager` | Internal ADB, deploy and MQTT broker library for Manager and CLI | No |
+| `@remixapp/manager-desktop` | Windows Desktop Manager app for field operation | No |
 
 ## Documentation
 
 - [Developer documentation](docs/README.md)
+- [Locker puzzle tutorial](docs/getting-started/locker/README.md)
 - [Architecture](docs/concepts/architecture.md)
 - [Project configuration](docs/reference/configuration.md)
 - [Constants](docs/reference/constants.md)
@@ -131,6 +134,8 @@ See [RemixAppContext](docs/reference/context.md) and [Project lifecycle](docs/co
 - [MQTT](docs/reference/mqtt.md)
 - [nativeEvents](docs/reference/native-events.md)
 - [Device control](docs/guides/device-control.md)
+- [Desktop Manager and field operation](docs/guides/management.md)
+- [Locker session operations](docs/guides/locker-operations.md)
 - [Troubleshooting](docs/guides/troubleshooting.md)
 
 ## Trust model and current scope

@@ -123,10 +123,13 @@ context가 소유한 event 구독은 프로젝트가 unmount될 때 자동으로
 | `@remixapp/create` | 프로젝트 생성기 | 프로젝트 생성 시 |
 | `@remixapp/core` | Capacitor 및 Android native bridge | 아니요 |
 | `@remixapp/runtime` | Host 내부 공유 runtime | 아니요 |
+| `@remixapp/manager` | Manager와 CLI가 쓰는 내부 ADB, 배포, MQTT broker 라이브러리 | 아니요 |
+| `@remixapp/manager-desktop` | 현장 운영용 Windows Desktop Manager 앱 | 아니요 |
 
 ## 문서
 
 - [개발자 문서](docs/README.md)
+- [보관함 퍼즐 만들기](docs/getting-started/locker/README.md)
 - [아키텍처](docs/concepts/architecture.md)
 - [프로젝트 설정](docs/reference/configuration.md)
 - [Constants](docs/reference/constants.md)
@@ -135,6 +138,8 @@ context가 소유한 event 구독은 프로젝트가 unmount될 때 자동으로
 - [MQTT](docs/reference/mqtt.md)
 - [nativeEvents](docs/reference/native-events.md)
 - [기기 제어](docs/guides/device-control.md)
+- [Desktop Manager와 현장 운영](docs/guides/management.md)
+- [보관함 회차별 운영 절차](docs/guides/locker-operations.md)
 - [문제 해결](docs/guides/troubleshooting.md)
 
 ## 신뢰 모델과 현재 범위
