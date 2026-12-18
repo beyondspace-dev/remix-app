@@ -36,7 +36,10 @@ const pnpm = pnpmCli
     ? "pnpm.cmd"
     : "pnpm";
 const pnpmArgs = pnpmCli ? [pnpmCli] : [];
-const gradle = process.platform === "win32" ? "gradlew.bat" : "./gradlew";
+const gradle = path.join(
+  androidDir,
+  process.platform === "win32" ? "gradlew.bat" : "gradlew",
+);
 
 let vite: ChildProcess | undefined;
 let adbPath: string | undefined;

@@ -18,13 +18,12 @@ import { root, readJson } from "./utils.mjs";
 const packages = new Map();
 for (const name of ["create", "sdk", "cli"]) {
   const { version } = readJson(join(root, "package.json"));
-  const file = join(
-    root,
-    ".remix/release-packs",
-    `remixapp-${name}-${version}.tgz`,
-  );
+  const packs = join(root, ".remix/release-packs");
+  const tarball = `remixapp-${name}-${version}.tgz`;
+  const file = join(packs, tarball);
   const manifest = JSON.parse(
-    execFileSync("tar", ["-xOf", file, "package/package.json"], {
+    execFileSync("tar", ["-xOf", tarball, "package/package.json"], {
+      cwd: packs,
       encoding: "utf8",
     }),
   );

@@ -11,7 +11,7 @@
     "cap:add:android": "cap add android",
     "cap:sync": "cap sync android",
     "android": "cap open android",
-    "android:build": "cd android && gradlew.bat :app:assembleDebug"
+    "android:build": "cd android && .\\gradlew.bat :app:assembleDebug"
   },
   "dependencies": {
     "@capacitor/core": "^8.4.0",

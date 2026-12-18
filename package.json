@@ -29,7 +29,7 @@
     "android:build": "pnpm --filter @remixapp/app android:build",
     "android:install": "tsx scripts/android/install-android-app.ts",
     "android:install:all": "tsx scripts/android/install-android-app.ts --all",
-    "android:update": "pnpm run build:app & pnpm cap:sync & pnpm run android:build & pnpm run android:install",
+    "android:update": "pnpm run build:app && pnpm cap:sync && pnpm run android:build && pnpm run android:install",
     "changeset": "changeset",
     "changeset:status": "changeset status",
     "release": "node scripts/release/start.mjs",
