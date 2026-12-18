@@ -138,6 +138,7 @@ pnpm release:check
 - production dependency audit
 - 공개 package tarball 생성과 개수
 - 임시 npm 레지스트리에서 네 템플릿을 각각 생성한 뒤 타입 검사와 패키지 빌드 검증
+- `@remixapp/manager`와 `@remixapp/runtime` 테스트
 - `@remixapp/create` 테스트
 - unpack된 example의 manifest
 - Capacitor Android sync
@@ -217,11 +218,14 @@ GitHub repository에서 Auto-merge를 허용하지 않거나 설정에 실패하
 
 ## Release PR과 CI
 
-모든 Pull Request에서 GitHub Actions의 CI workflow가 다음 명령을 실행합니다.
+모든 Pull Request와 `develop` push에서 GitHub Actions의 CI workflow가 다음 명령을 실행합니다. GitHub의 Actions 탭에서 직접 실행할 수도 있습니다.
 
 ```sh
 node scripts/release/check.mjs
+pnpm --filter @remixapp/manager-desktop installer debug
 ```
+
+같은 PR이나 branch에 새 commit이 올라오면 이전 실행은 취소됩니다. 성공한 실행은 디버그 APK와 디버그 Windows 설치 파일을 `remixapp-debug-<sha>` artifact로 14일간 보관합니다. 병합 전에 테스트 기기에서 확인할 때 사용하고, production 배포물로 쓰지 마세요.
 
 release PR도 동일한 전체 gate를 clean Windows runner에서 다시 통과해야 합니다. 로컬 격리 검증과 PR CI가 같은 검증 진입점을 사용하므로 OS, dependency install, generated Android source와 packaging 차이를 병합 전에 확인할 수 있습니다.
 
@@ -234,12 +238,15 @@ release PR이 `main`에 병합되면 Release workflow가 실행됩니다.
 1. repository를 전체 history와 함께 checkout합니다.
 2. frozen lockfile로 의존성을 설치합니다.
 3. pending changeset이 없고 checkout이 clean한지 확인합니다.
-4. 전체 release gate를 다시 실행합니다.
-5. gate 이후 tracked 변경이 생기지 않았는지 확인합니다.
-6. Changesets로 공개 package를 npm에 배포합니다.
-7. npm에 새 버전이 배포되면 GitHub Secrets에 저장한 키로 Android Host 릴리스 APK를 서명합니다.
-8. `pnpm --filter @remixapp/manager-desktop installer release`로 같은 APK가 포함된 Windows x64 설치 파일을 만듭니다.
-9. Host APK, Manager 설치 파일, 릴리스 정보와 Device Owner 등록 자료를 같은 GitHub Release에 올립니다.
+4. `scripts/release/state.mjs`로 현재 버전이 npm과 GitHub Release에 이미 있는지 확인합니다. 둘 다 있으면 나머지 단계를 건너뜁니다.
+5. Android build를 제외한 release gate를 다시 실행합니다.
+6. GitHub Secrets에 저장한 키로 Android Host 릴리스 APK를 서명하고, 사용한 키 파일을 바로 지웁니다.
+7. `pnpm --filter @remixapp/manager-desktop installer release`로 같은 APK가 포함된 Windows x64 설치 파일을 만듭니다.
+8. Host APK, Manager 설치 파일, 릴리스 정보와 Device Owner 등록 자료를 준비합니다.
+9. gate 이후 tracked 변경이 생기지 않았는지 확인하고 Changesets로 공개 package를 npm에 배포합니다. 이미 배포된 package는 건너뜁니다.
+10. GitHub Release가 아직 없으면 준비한 파일을 올려 생성합니다.
+
+되돌릴 수 없는 npm 배포는 APK와 설치 파일 build가 모두 성공한 뒤에만 실행됩니다. 중간에 실패한 workflow를 다시 실행하면 이미 끝난 npm 배포나 GitHub Release는 건너뛰고 빠진 단계만 이어서 진행합니다.
 
 npm에 배포되는 package는 다음 네 개입니다.
 
@@ -262,7 +269,7 @@ Windows에서 `pnpm release:check`로 디버그 APK를 빌드한 뒤 `pnpm manag
 4. **정보**를 눌러 Host 버전과 패키징에 사용한 버전이 같은지 확인하세요.
 5. [독립 프로젝트 실습](../getting-started/locker/README.md)의 패키지를 전송하고 퍼즐을 실행하세요.
 
-PR 검사는 디버그 APK를 포함한 설치 파일까지 빌드합니다. 공개 릴리스에 문제가 생기면 먼저 npm에서 해당 버전이 이미 발행됐는지 확인하세요. 이미 발행됐다면 같은 커밋의 서명된 APK와 설치 파일을 복구하세요. 같은 npm 버전을 다시 발행할 수 없습니다.
+PR 검사는 디버그 APK를 포함한 설치 파일까지 빌드하고 artifact로 올립니다. 공개 릴리스에 문제가 생기면 [Release workflow가 중간에 실패할 때](#release-workflow가-중간에-실패할-때)를 참고하세요.
 
 ## 명령 요약
 
@@ -276,7 +283,8 @@ PR 검사는 디버그 APK를 포함한 설치 파일까지 빌드합니다. 공
 | `pnpm release` | 릴리스 관리자 | 버전 commit, push와 release PR을 생성합니다. |
 | `node scripts/release/check.mjs` | GitHub Actions | PR과 publish job에서 전체 gate를 실행합니다. |
 | `node scripts/release/publish.mjs --check` | GitHub Actions | main checkout의 publish 사전 조건을 확인합니다. |
-| `node scripts/release/publish.mjs` | Changesets Action | 검증 후 실제 npm publish를 수행합니다. |
+| `node scripts/release/state.mjs` | GitHub Actions | 현재 버전의 npm 배포와 GitHub Release 여부를 확인합니다. |
+| `node scripts/release/publish.mjs` | Changesets Action | 검증 후 실제 npm publish를 수행합니다. Release workflow는 앞 단계에서 gate를 실행했으므로 `--skip-check`를 붙입니다. |
 
 GitHub Actions 내부 명령은 개발자가 일반 작업에서 직접 실행하지 않습니다. 특히 `node scripts/release/publish.mjs`는 실제 npm 배포를 시도하므로 로컬 검증 명령으로 사용하지 마세요.
 
@@ -335,9 +343,17 @@ atomic push가 성공했다면 `origin/develop`과 `origin/release/<version>`에
 
 CI log에서 실패한 release gate 단계를 확인합니다. 로컬에서 `pnpm release:check`로 재현하고, fix commit이 `develop`과 release PR branch에 모두 반영되는지 확인합니다. 이미 검증한 commit을 amend하거나 release branch를 force-push하지 마세요.
 
-### npm publish가 실패할 때
+### Release workflow가 중간에 실패할 때
 
-인증, registry 또는 network 문제를 수정한 뒤 실패한 workflow를 재실행합니다. 일부 package가 이미 배포되었다면 npm registry에서 각 package와 version을 먼저 확인합니다. npm에 올라간 version의 내용을 덮어쓸 수 없으므로 같은 version에 다른 artifact를 publish하려고 하지 마세요.
+원인을 수정할 수 없는 일시적 문제(network, registry, runner)라면 실패한 workflow를 그대로 재실행합니다. `main`의 Release workflow를 Actions 탭에서 직접 실행해도 됩니다. workflow는 현재 버전의 npm 배포와 GitHub Release 여부를 먼저 확인하므로 다음처럼 이어서 진행합니다.
+
+| 상태 | 재실행 결과 |
+| --- | --- |
+| npm 배포 전 실패 (APK, 설치 파일, gate) | 처음부터 다시 build하고 배포합니다. |
+| npm 배포 후 GitHub Release 생성 실패 | npm 배포는 건너뛰고 APK와 설치 파일을 다시 만들어 GitHub Release를 생성합니다. |
+| npm과 GitHub Release 모두 완료 | 아무 작업도 하지 않습니다. |
+
+일부 package만 배포된 상태라면 npm registry에서 각 package와 version을 먼저 확인합니다. npm에 올라간 version의 내용을 덮어쓸 수 없으므로 같은 version에 다른 artifact를 publish하려고 하지 마세요. 코드 수정이 필요한 실패라면 새 changeset과 함께 다음 patch 버전으로 릴리스합니다.
 
 ## 운영 원칙
 

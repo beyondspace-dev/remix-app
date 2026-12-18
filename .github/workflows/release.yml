@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
@@ -13,8 +14,9 @@ permissions:
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
@@ -37,6 +39,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -44,20 +47,18 @@ jobs:
       - name: Require a versioned release commit
         run: node scripts/release/publish.mjs --check
 
-      - name: Publish packages
-        id: changesets
-        uses: changesets/action@v1
-        with:
-          publish: node scripts/release/publish.mjs
-          createGithubReleases: false
+      - name: Resolve release state
+        id: state
         env:
-          HOME: ${{ runner.temp }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/release/state.mjs
+
+      - name: Validate release readiness
+        if: steps.state.outputs.needed == 'true'
+        run: node scripts/release/check.mjs --skip-android
 
       - name: Restore Android signing key
-        if: steps.changesets.outputs.published == 'true'
+        if: steps.state.outputs.needed == 'true'
         shell: pwsh
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -68,7 +69,7 @@ jobs:
           )
 
       - name: Build production Host APK
-        if: steps.changesets.outputs.published == 'true'
+        if: steps.state.outputs.needed == 'true'
         shell: pwsh
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}\remixapp-release.jks
@@ -78,25 +79,61 @@ jobs:
           cd packages/app/android
           .\gradlew.bat assembleRelease
 
+      - name: Remove Android signing key
+        if: always() && steps.state.outputs.needed == 'true'
+        shell: pwsh
+        run: Remove-Item "$env:RUNNER_TEMP\remixapp-release.jks" -Force -ErrorAction SilentlyContinue
+
       - name: Package Windows Manager with signed Host
-        if: steps.changesets.outputs.published == 'true'
+        if: steps.state.outputs.needed == 'true'
         run: pnpm --filter @remixapp/manager-desktop installer release
 
+      - name: Prepare release assets
+        if: steps.state.outputs.needed == 'true'
+        shell: pwsh
+        run: |
+          $version = "${{ steps.state.outputs.version }}"
+          $assets = "$env:RUNNER_TEMP\release-assets"
+          New-Item -ItemType Directory -Force $assets | Out-Null
+
+          $apk = "$assets\remixapp-host-$version.apk"
+          $provisioningBase = "$assets\remixapp-device-owner-$version"
+          $downloadUrl = "https://github.com/${{ github.repository }}/releases/download/v$version/remixapp-host-$version.apk"
+
+          Copy-Item "packages/app/android/app/build/outputs/apk/release/app-release.apk" $apk
+          Copy-Item ".remix/installers/release/remixapp-manager-$version-x64.exe" $assets
+
+          node scripts/release/provisioning.mjs `
+            "$apk" `
+            "$downloadUrl" `
+            "$provisioningBase"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          node scripts/release/release-manifest.mjs `
+            "$apk" `
+            "$assets\release.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish packages
+        if: steps.state.outputs.needed == 'true'
+        uses: changesets/action@v1
+        with:
+          publish: node scripts/release/publish.mjs --skip-check
+          createGithubReleases: false
+        env:
+          HOME: ${{ runner.temp }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
       - name: Create GitHub Release
-        if: steps.changesets.outputs.published == 'true'
+        if: steps.state.outputs.needed == 'true' && steps.state.outputs.github-released != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $version = node -p "require('./package.json').version"
-
-          $apk = "packages/app/android/app/build/outputs/apk/release/app-release.apk"
-          $releaseApk = "$env:RUNNER_TEMP\remixapp-host-$version.apk"
-          $manager = ".remix/installers/release/remixapp-manager-$version-x64.exe"
-          $releaseJson = "$env:RUNNER_TEMP\release.json"
-          $provisioningBase = "$env:RUNNER_TEMP\remixapp-device-owner-$version"
-          $downloadUrl = "https://github.com/${{ github.repository }}/releases/download/v$version/remixapp-host-$version.apk"
-
+          $version = "${{ steps.state.outputs.version }}"
+          $assets = "$env:RUNNER_TEMP\release-assets"
           $qrUrl = "https://github.com/${{ github.repository }}/releases/download/v$version/remixapp-device-owner-$version.png"
 
           $releaseNotes = @"
@@ -105,23 +142,12 @@ jobs:
           <img src="$qrUrl" alt="Device Owner provisioning QR" width="200px"/>
           "@
 
-          Copy-Item $apk $releaseApk
-
-          node scripts/release/provisioning.mjs `
-            "$releaseApk" `
-            "$downloadUrl" `
-            "$provisioningBase"
-
-          node scripts/release/release-manifest.mjs `
-            "$releaseApk" `
-            "$releaseJson"
-
           gh release create "v$version" `
-            "$releaseApk" `
-            "$manager" `
-            "$releaseJson" `
-            "$provisioningBase.json" `
-            "$provisioningBase.png" `
+            "$assets\remixapp-host-$version.apk" `
+            "$assets\remixapp-manager-$version-x64.exe" `
+            "$assets\release.json" `
+            "$assets\remixapp-device-owner-$version.json" `
+            "$assets\remixapp-device-owner-$version.png" `
             --title "remixApp $version" `
             --notes "$releaseNotes" `
             --generate-notes `
