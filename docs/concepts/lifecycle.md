@@ -39,7 +39,7 @@ files/remix/projects/
 └─ previous/
 ```
 
-새 package를 staging에 unpack한 뒤 기존 active를 previous로 옮기고 staging을 active로 바꿉니다. slot 교체가 끝나면 previous는 삭제되고 native foreground runtime이 active manifest를 다시 읽습니다.
+새 package를 staging에 unpack한 뒤 기존 active를 previous로 옮기고 staging을 active로 바꿉니다. 이전 정상 프로젝트는 previous에 보존합니다. 새 프로젝트 실행을 확인하고, 실행에 실패하면 이전 슬롯과 기기 설정을 복원합니다. 필수 설정 입력 대기는 실패에서 제외합니다.
 
 이 단계는 project JavaScript가 실행되기 전입니다. package 교체 성공이 `mount()` 성공까지 의미하지는 않습니다.
 

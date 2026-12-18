@@ -45,10 +45,89 @@ export function createHostApp(root: HTMLElement): void {
   });
   const handleHostKey = createAdminKeyHandler(ui);
   const runtime = new RemixProjectRuntime(ui.projectContainer, {
-    onKey: handleHostKey,
+    onKey: () => ui.isAdminVisible(),
     hostPanel: hostProjectPanel,
   });
-  window.reset = () => runtime.reset();
+  let managing = false;
+  async function control(type: string, args: Record<string, unknown> = {}) {
+    if (managing || runtime.transitioning || ui.projectImportButton.disabled)
+      throw Error("Host busy");
+    managing = true;
+    ui.projectImportButton.disabled = true;
+    try {
+      if (type === "project.reset" && runtime.active) await runtime.reset();
+      else {
+        const project = await RemixCore.getActiveProject();
+        if (!project.url) throw Error("No project installed");
+        if (type === "project.rollback") {
+          if (!(await RemixCore.projectSlot({ operation: "status" })).available)
+            throw Error("No previous project");
+          await runtime.stop();
+          if (
+            !(await RemixCore.projectSlot({ operation: "rollback" })).restored
+          )
+            throw Error("Restore failed");
+        } else if (type === "project.constants.set") {
+          if (
+            typeof args.projectId !== "string" ||
+            typeof args.revision !== "number" ||
+            !args.overrides ||
+            typeof args.overrides !== "object" ||
+            Array.isArray(args.overrides)
+          )
+            throw Error("Invalid settings");
+          await RemixCore.setActiveProjectConstants({
+            projectId: args.projectId,
+            revision: args.revision,
+            preserveSensitive: true,
+            overrides: args.overrides as Record<string, string>,
+          });
+        }
+        const source = {
+          url: nativeFileUrlToWebViewUrl(project.url),
+          label: "active installed project",
+        };
+        const result = await runtime.start(source.url);
+        await renderHostInfo(ui, runtime, result, source);
+        if (result.rollbackReason) throw Error(result.rollbackReason);
+      }
+      ui.hostStatus.textContent = "Project mounted";
+      ui.showProjectPage();
+    } catch (error) {
+      ui.hostErrorInfo.textContent = String(error);
+      ui.hostStatus.textContent = "Control failed";
+      if (!runtime.active) ui.showAdminPage();
+      throw error;
+    } finally {
+      ui.resetButton.disabled = !runtime.active;
+      ui.projectImportButton.disabled = false;
+      managing = false;
+    }
+  }
+  window.reset = () => void control("project.reset").catch(console.error);
+  ui.retryButton.onclick = () =>
+    void control("project.reload").catch(console.error);
+  ui.rollbackButton.onclick = () => {
+    if (confirm("Restore previous project?"))
+      void control("project.rollback").catch(console.error);
+  };
+  void RemixCore.projectSlot({ operation: "status" }).then(
+    (s) => (ui.rollbackButton.disabled = !s.available),
+  );
+  void RemixCore.addListener("managementCommand", async (command) => {
+    const { id, type, channel, args } = command;
+    try {
+      if (Date.now() >= command.issuedAt + command.expiresIn)
+        throw Error("Command expired");
+      const result =
+        channel === "host" && type.startsWith("project.")
+          ? await control(type, args)
+          : await runtime.command(command);
+      await RemixCore.managementComplete({ id, result });
+    } catch (error) {
+      await RemixCore.managementComplete({ id, error: String(error) });
+    }
+  });
 
   let activeInstallPath: string | undefined;
 
@@ -56,7 +135,7 @@ export function createHostApp(root: HTMLElement): void {
     path: string,
     label: string,
   ): Promise<void> => {
-    if (activeInstallPath === path) {
+    if (activeInstallPath || managing || runtime.transitioning) {
       return;
     }
 
@@ -69,6 +148,7 @@ export function createHostApp(root: HTMLElement): void {
   };
 
   if (Capacitor.isNativePlatform()) {
+    void RemixCore.addListener("device:key", handleHostKey);
     void RemixCore.addListener("projectInstallRequested", (event) => {
       void installRequestedProject(event.path, "deploy package");
     });
@@ -89,10 +169,7 @@ export function createHostApp(root: HTMLElement): void {
     void exitApp(ui, runtime);
   });
 
-  ui.resetButton.addEventListener("click", async () => {
-    await runtime.reset();
-    ui.showProjectPage();
-  });
+  ui.resetButton.onclick = window.reset;
 
   void startInitialProject(ui, runtime);
 }
@@ -151,6 +228,10 @@ async function startInitialProject(
     source = await resolveProjectSource();
 
     if (!source) {
+      await RemixCore.setProjectRuntimeState({
+        mounted: false,
+        status: "empty",
+      });
       ui.hostStatus.textContent = "No project installed";
       await importProject(ui, runtime, {
         showAdminAfterMount: shouldShowAdminOnStart(),
@@ -311,7 +392,12 @@ async function renderHostInfo(
   ui.hostSourceInfo.textContent = `${source.label}: ${result.baseUrl}`;
   ui.hostDeviceInfo.textContent = formatDeviceInfo(devicePolicyState);
   ui.hostPolicyInfo.textContent = formatPolicyInfo(result.manifest);
-  ui.hostErrorInfo.textContent = "None";
+  ui.hostErrorInfo.textContent = result.rollbackReason ?? "None";
+  if (result.rollbackReason)
+    ui.hostStatus.textContent = "Previous project restored";
+  ui.rollbackButton.disabled = !(
+    await RemixCore.projectSlot({ operation: "status" })
+  ).available;
   ui.resetButton.disabled = false;
   renderConstantsEditor(ui, runtime, source, result.configuration);
 }
@@ -322,14 +408,17 @@ async function showConfigurationRequired(
   source: ProjectSource,
   configuration: RemixProjectConfiguration,
 ): Promise<void> {
-  const missing = configuration.status === "needsConfiguration"
-    ? configuration.missing.join(", ")
-    : "";
+  const missing =
+    configuration.status === "needsConfiguration"
+      ? configuration.missing.join(", ")
+      : "";
   ui.projectTitle.textContent = configuration.project;
   ui.hostStatus.textContent = "Project constants required";
   ui.hostProjectInfo.textContent = configuration.project;
   ui.hostSourceInfo.textContent = `${source.label}: ${source.url}`;
-  ui.hostDeviceInfo.textContent = formatDeviceInfo(await getDevicePolicyState());
+  ui.hostDeviceInfo.textContent = formatDeviceInfo(
+    await getDevicePolicyState(),
+  );
   ui.hostPolicyInfo.textContent = "Waiting for required constants";
   ui.hostErrorInfo.textContent = `Missing constants: ${missing}`;
   ui.resetButton.disabled = true;
@@ -350,17 +439,52 @@ function renderConstantsEditor(
   for (const constant of configuration.constants) {
     const label = document.createElement("label");
     const title = document.createElement("span");
-    title.textContent = constant.id;
+    const meta = constant.metadata as
+      import("@remixapp/sdk").RemixConstantDefinition | undefined;
+    title.textContent = [meta?.group, meta?.label ?? constant.id]
+      .filter(Boolean)
+      .join(" · ");
+    if (meta?.description)
+      title.append(document.createElement("br"), meta.description);
     const detail = document.createElement("small");
-    detail.textContent = constant.hasDefault
-      ? `Default: ${constant.default ?? ""}`
-      : constant.required
-        ? "Required"
-        : "Optional";
+    detail.textContent = meta?.sensitive
+      ? "Protected"
+      : constant.hasDefault
+        ? `Default: ${constant.default ?? ""}`
+        : constant.required
+          ? "Required"
+          : "Optional";
     title.append(detail);
 
-    const input = document.createElement("input");
-    input.type = "text";
+    const input =
+      !meta?.sensitive && (meta?.type === "select" || meta?.type === "boolean")
+        ? document.createElement("select")
+        : document.createElement("input");
+    if (input instanceof HTMLSelectElement) {
+      input.add(new Option("—", ""));
+      for (const item of meta?.type === "boolean"
+        ? ["true", "false"]
+        : (meta?.options ?? [])) {
+        input.add(
+          typeof item === "string"
+            ? new Option(item, item)
+            : new Option(item.label ?? item.value, item.value),
+        );
+      }
+    } else {
+      input.type = meta?.sensitive
+        ? "password"
+        : meta?.type === "number"
+          ? "number"
+          : "text";
+      input.placeholder = meta?.placeholder ?? "";
+      input.autocomplete = "off";
+      input.step = "any";
+      if (meta?.pattern) input.pattern = meta.pattern;
+      if (meta?.min !== undefined) input.min = String(meta.min);
+      if (meta?.max !== undefined) input.max = String(meta.max);
+    }
+    input.required = constant.required && meta?.allowEmpty === false;
     input.name = constant.id;
     input.value = constant.value ?? "";
     input.dataset.constantId = constant.id;
@@ -403,7 +527,12 @@ async function saveConstantsAndRestart(
       const input = findConstantInput(ui, constant.id);
       if (input.dataset.useDefault === "true") continue;
       if (constant.hasDefault && input.value === constant.default) continue;
-      if (!constant.hasDefault && !constant.required && !constant.hasOverride && input.value === "") {
+      if (
+        !constant.hasDefault &&
+        !constant.required &&
+        !constant.hasOverride &&
+        input.value === ""
+      ) {
         continue;
       }
       overrides[constant.id] = input.value;
@@ -434,9 +563,14 @@ async function saveConstantsAndRestart(
   }
 }
 
-function findConstantInput(ui: HostUi, id: string): HTMLInputElement {
+function findConstantInput(
+  ui: HostUi,
+  id: string,
+): HTMLInputElement | HTMLSelectElement {
   const input = Array.from(
-    ui.projectConstantsFields.querySelectorAll<HTMLInputElement>("input[data-constant-id]"),
+    ui.projectConstantsFields.querySelectorAll<
+      HTMLInputElement | HTMLSelectElement
+    >("[data-constant-id]"),
   ).find((candidate) => candidate.dataset.constantId === id);
   if (!input) throw new Error(`Missing constant input: ${id}`);
   return input;

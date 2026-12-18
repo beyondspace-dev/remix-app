@@ -16,6 +16,7 @@ export function createDevHost(): HTMLElement {
           <button type="button" data-remix-lifecycle="resumed">resume</button>
           <button type="button" data-remix-reset>reset</button>
         </div>
+        <div data-dev-constants></div><div data-dev-simulator></div>
         <div class="remix-dev-project-panel">
           <strong>Project status</strong>
           <dl data-remix-project-panel-status></dl>
@@ -81,6 +82,9 @@ export function createDevHost(): HTMLElement {
       overflow: auto;
     }
 
+    .remix-dev-panel :is(input:not([type=checkbox]),select){display:block;box-sizing:border-box;width:100%;padding:5px;margin:5px 0;}
+    .remix-dev-panel strong{display:block;margin:12px 0 5px}
+    .remix-dev-panel pre{max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word;color:#9ddbd4}
     .remix-dev-panel p {
       margin: 8px 0 12px;
       color: #ccc;

@@ -13,6 +13,7 @@ import {
 import type { DeviceState } from "./types.js";
 
 export interface DevStatusContext {
+  simulated:{battery:RemixBatteryStatus;network:RemixNetworkStatus};
   battery: RuntimeWritableStatus<RemixBatteryStatus>;
   network: RuntimeWritableStatus<RemixNetworkStatus>;
   screen: RuntimeWritableStatus<RemixScreenStatus>;
@@ -24,20 +25,16 @@ export function createStatusContext(
   subscriptions: SubscriptionScope,
   deviceState: DeviceState,
 ): DevStatusContext {
+  const simulated:DevStatusContext["simulated"]={battery:{level:1,charging:true},network:{connected:navigator.onLine,type:navigator.onLine?"wifi":"none"}};
   return {
+    simulated,
     battery: createMemoryStatusChannel<RemixBatteryStatus>(
       subscriptions,
-      () => ({
-        level: 1,
-        charging: true,
-      }),
+      () => ({...simulated.battery}),
     ),
     network: createMemoryStatusChannel<RemixNetworkStatus>(
       subscriptions,
-      () => ({
-        connected: navigator.onLine,
-        type: navigator.onLine ? "unknown" : "none",
-      }),
+      () => ({...simulated.network}),
     ),
     screen: createMemoryStatusChannel<RemixScreenStatus>(subscriptions, () => ({
       interactive: document.visibilityState === "visible",

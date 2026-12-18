@@ -9,11 +9,11 @@
 ```text
 기능 개발과 changeset 작성
   → develop commit/push
-  → release:start로 버전 생성과 전체 검증
+  → release로 버전 생성과 전체 검증
   → release/<version> → main PR
   → PR CI와 병합
   → main Release workflow
-  → npm package, GitHub Release, debug APK artifact
+  → npm 패키지, 서명된 Host APK와 Windows Manager 설치 파일
 ```
 
 branch별 책임은 다음과 같습니다.
@@ -29,11 +29,11 @@ branch별 책임은 다음과 같습니다.
 ```sh
 pnpm changeset
 pnpm changeset:status
-pnpm release:start --dry-run
-pnpm release:start
+pnpm release --dry-run
+pnpm release
 ```
 
-`release:start` 전에는 source 변경과 changeset을 commit하고 `develop`에 push합니다. 이미 해당 변경의 changeset이 commit되어 있다면 `pnpm changeset`을 다시 실행하지 않습니다.
+`release` 전에는 source 변경과 changeset을 commit하고 `develop`에 push합니다. 이미 해당 변경의 changeset이 commit되어 있다면 `pnpm changeset`을 다시 실행하지 않습니다.
 
 ## 버전 모델
 
@@ -95,11 +95,11 @@ pending changeset을 확인합니다.
 pnpm changeset:status
 ```
 
-pending changeset 없이 `pnpm release:start`를 실행하면 명령은 중단되고 `pnpm changeset` 실행을 안내합니다.
+pending changeset 없이 `pnpm release`를 실행하면 명령은 중단되고 `pnpm changeset` 실행을 안내합니다.
 
 ## 릴리스 전 준비
 
-`release:start`를 실행하기 전에 다음 조건을 모두 만족해야 합니다.
+`release`를 실행하기 전에 다음 조건을 모두 만족해야 합니다.
 
 - 현재 branch가 `develop`입니다.
 - 모든 source 변경과 changeset을 commit했습니다.
@@ -116,7 +116,7 @@ GitHub CLI 인증은 최초 한 번 수행합니다.
 gh auth login
 ```
 
-Android SDK 위치는 `ANDROID_HOME`, `ANDROID_SDK_ROOT` 또는 `packages/app/android/local.properties`로 확인할 수 있어야 합니다. `release:start`는 격리 worktree에서 Android build를 실행할 때 현재 checkout의 `local.properties`를 복사합니다.
+Android SDK 위치는 `ANDROID_HOME`, `ANDROID_SDK_ROOT` 또는 `packages/app/android/local.properties`로 확인할 수 있어야 합니다. `release`는 격리 worktree에서 Android build를 실행할 때 현재 checkout의 `local.properties`를 복사합니다.
 
 GitHub Release workflow에는 npm 배포 권한이 있는 `NPM_TOKEN` repository secret이 필요합니다. workflow는 Windows에서 Changesets가 사용할 home directory를 별도로 설정합니다.
 
@@ -137,6 +137,7 @@ pnpm release:check
 - 공개 npm package manifest와 license 경계
 - production dependency audit
 - 공개 package tarball 생성과 개수
+- 임시 npm 레지스트리에서 네 템플릿을 각각 생성한 뒤 타입 검사와 패키지 빌드 검증
 - `@remixapp/create` 테스트
 - unpack된 example의 manifest
 - Capacitor Android sync
@@ -156,7 +157,7 @@ pnpm release:check
 실제 변경 전에 release preflight와 다음 버전을 확인합니다.
 
 ```sh
-pnpm release:start --dry-run
+pnpm release --dry-run
 ```
 
 이 명령은 다음 작업만 수행합니다.
@@ -174,7 +175,7 @@ release 파일, commit, push, PR은 만들지 않습니다. 다만 원격 상태
 계획을 확인한 뒤 릴리스를 시작합니다.
 
 ```sh
-pnpm release:start
+pnpm release
 ```
 
 명령은 계산된 버전과 changeset 요약을 출력하고 다음 확인을 요청합니다.
@@ -236,8 +237,9 @@ release PR이 `main`에 병합되면 Release workflow가 실행됩니다.
 4. 전체 release gate를 다시 실행합니다.
 5. gate 이후 tracked 변경이 생기지 않았는지 확인합니다.
 6. Changesets로 공개 package를 npm에 배포합니다.
-7. 배포된 package의 tag와 GitHub Release를 만듭니다.
-8. 실제 publish가 발생했다면 검증 과정에서 만든 Host debug APK를 artifact로 업로드합니다.
+7. npm에 새 버전이 배포되면 GitHub Secrets에 저장한 키로 Android Host 릴리스 APK를 서명합니다.
+8. `pnpm --filter @remixapp/manager-desktop installer release`로 같은 APK가 포함된 Windows x64 설치 파일을 만듭니다.
+9. Host APK, Manager 설치 파일, 릴리스 정보와 Device Owner 등록 자료를 같은 GitHub Release에 올립니다.
 
 npm에 배포되는 package는 다음 네 개입니다.
 
@@ -250,7 +252,17 @@ npm에 배포되는 package는 다음 네 개입니다.
 
 `@remixapp/app`과 `@remixapp/runtime`은 같은 버전으로 관리하지만 private package이므로 npm에 배포하거나 tag를 만들지 않습니다.
 
-workflow가 업로드하는 `app-debug.apk`는 build 검증과 개발 설치를 위한 debug artifact입니다. production signing과 keystore가 적용된 현장 배포용 APK로 사용하지 마세요.
+## Windows 설치 파일을 로컬에서 검증하기
+
+Windows에서 `pnpm release:check`로 디버그 APK를 빌드한 뒤 `pnpm manager:installer`를 실행하세요. `.remix/installers/debug`에 설치 파일과 `win-unpacked` 폴더가 생깁니다. 디버그 APK는 테스트 기기에서만 사용하세요. Windows 실행 파일의 코드 서명은 Android 서명과 별개입니다.
+
+1. `win-unpacked` 안의 `remixApp Manager.exe`를 실행하세요.
+2. **설정**에서 ADB 자동 탐색과 **adb.exe 선택**을 확인하세요.
+3. **ADB · 배포**에서 테스트 기기에 포함된 Host를 설치하세요.
+4. **정보**를 눌러 Host 버전과 패키징에 사용한 버전이 같은지 확인하세요.
+5. [독립 프로젝트 실습](../getting-started/locker/README.md)의 패키지를 전송하고 퍼즐을 실행하세요.
+
+PR 검사는 디버그 APK를 포함한 설치 파일까지 빌드합니다. 공개 릴리스에 문제가 생기면 먼저 npm에서 해당 버전이 이미 발행됐는지 확인하세요. 이미 발행됐다면 같은 커밋의 서명된 APK와 설치 파일을 복구하세요. 같은 npm 버전을 다시 발행할 수 없습니다.
 
 ## 명령 요약
 
@@ -260,8 +272,8 @@ workflow가 업로드하는 `app-debug.apk`는 build 검증과 개발 설치를 
 | `pnpm changeset:status` | 개발자 | pending changeset과 예상 버전을 확인합니다. |
 | `pnpm release:check` | 개발자 | 전체 release gate를 실행합니다. |
 | `pnpm release:sync` | 개발자 | 버전 관련 파일을 현재 toolchain 버전에 맞춥니다. |
-| `pnpm release:start --dry-run` | 릴리스 관리자 | 원격 preflight와 release plan을 확인합니다. |
-| `pnpm release:start` | 릴리스 관리자 | 버전 commit, push와 release PR을 생성합니다. |
+| `pnpm release --dry-run` | 릴리스 관리자 | 원격 preflight와 release plan을 확인합니다. |
+| `pnpm release` | 릴리스 관리자 | 버전 commit, push와 release PR을 생성합니다. |
 | `node scripts/release/check.mjs` | GitHub Actions | PR과 publish job에서 전체 gate를 실행합니다. |
 | `node scripts/release/publish.mjs --check` | GitHub Actions | main checkout의 publish 사전 조건을 확인합니다. |
 | `node scripts/release/publish.mjs` | Changesets Action | 검증 후 실제 npm publish를 수행합니다. |
@@ -297,7 +309,7 @@ pnpm release:check
 
 ### 격리 검증이 실패할 때
 
-versioning과 release gate는 임시 worktree에서 실행되므로 검증된 release commit을 만들기 전의 실패는 현재 checkout을 변경하지 않습니다. 원인을 수정하고 변경사항과 changeset을 commit/push한 뒤 `pnpm release:start`를 다시 실행합니다.
+versioning과 release gate는 임시 worktree에서 실행되므로 검증된 release commit을 만들기 전의 실패는 현재 checkout을 변경하지 않습니다. 원인을 수정하고 변경사항과 changeset을 commit/push한 뒤 `pnpm release`를 다시 실행합니다.
 
 ### 준비 중 `origin/develop`이 바뀌었을 때
 
@@ -313,7 +325,7 @@ git log -1 --oneline
 git ls-remote --heads origin refs/heads/develop refs/heads/release/<version>
 ```
 
-로컬 `develop`에는 검증된 release commit이 적용되어 있을 수 있습니다. 원격 상태와 commit SHA를 확인하지 않은 채 `release:start`를 다시 실행하거나 force-push하지 마세요.
+로컬 `develop`에는 검증된 release commit이 적용되어 있을 수 있습니다. 원격 상태와 commit SHA를 확인하지 않은 채 `release`를 다시 실행하거나 force-push하지 마세요.
 
 ### PR 생성 또는 Auto-merge 등록이 실패할 때
 

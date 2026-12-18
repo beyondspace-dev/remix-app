@@ -1,3 +1,4 @@
+export type * from "./services.js";
 export type {
   RemixActionArgsMap,
   RemixActionCall,

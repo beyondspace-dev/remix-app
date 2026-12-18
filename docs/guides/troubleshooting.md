@@ -262,7 +262,7 @@ Host는 `src/style.css` load를 기다린 뒤 module을 import합니다. unpacke
 
 Host admin error와 WebView Console stack을 함께 확인합니다. `mount` 초기화를 단계별로 나누고, network/resource 작업의 Promise rejection을 처리합니다.
 
-새 package directory가 active로 교체된 뒤 load가 실패해도 자동 functional rollback은 제공되지 않습니다. 검증된 package를 다시 deploy하거나 Host import UI로 교체합니다.
+배포 결과가 rolledBack이면 직전 정상 프로젝트가 복원되었습니다. Host 로그에서 실패 원인을 확인하세요. 이전 버전이 없으면 검증된 패키지를 다시 배포합니다.
 
 ## lifecycle과 정리
 

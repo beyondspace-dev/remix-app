@@ -51,7 +51,12 @@ export class EventBus implements RemixEventContext {
 
   emit<K extends keyof RemixEventMap>(type: K, event: RemixEventMap[K]): void {
     this.listeners.get(type)?.forEach((listener) => {
-      listener(event as never);
+      try {
+        const result = listener(event as never);
+        void Promise.resolve(result).catch(error => console.error("Event listener failed", type, error));
+      } catch (error) {
+        console.error("Event listener failed", type, error);
+      }
     });
   }
 }

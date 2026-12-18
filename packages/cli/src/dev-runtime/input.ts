@@ -22,6 +22,7 @@ export function installKeyboardBridge(options: DevInputBridgeOptions): void {
   const activeKeys = new Set<RemixKey>();
 
   window.addEventListener("keydown", (event) => {
+    if(event.target instanceof HTMLElement && event.target.closest(".remix-dev-panel")) return;
     const key = keyboardKey(event);
 
     if (!key || !shouldCaptureKey(key, options.deviceState)) {

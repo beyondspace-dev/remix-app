@@ -22,6 +22,8 @@ export {
 } from "./devices.js";
 export {
   deployProject,
+  configureManagement,
+  type ManagementConfig,
   type DeployProgress,
   type DeployProjectOptions,
 } from "./deploy.js";

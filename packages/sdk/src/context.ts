@@ -35,7 +35,8 @@ export type RemixAppUnmount = () => void | Promise<void>
  * capabilities. Project code should use this context instead of importing
  * Capacitor plugins or `@remixapp/core` directly.
  */
-export interface RemixAppContext {
+import type { RemixProjectServices } from "./services.js";
+export interface RemixAppContext extends RemixProjectServices {
   /**
    * Browser work that is automatically cancelled when this project instance
    * is unmounted, reset, replaced, or fails to mount.

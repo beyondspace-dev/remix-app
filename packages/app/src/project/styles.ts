@@ -8,7 +8,9 @@ export async function loadStyles(
   const links = manifest.styles.map((stylePath) => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = new URL(stylePath, baseUrl).href;
+    const url=new URL(stylePath,baseUrl);
+    url.searchParams.set("remixReload",String(Date.now()));
+    link.href=url.href;
     return link;
   });
 

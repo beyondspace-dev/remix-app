@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "dependencies": { "mqtt":"^5.14.1" },
   "exports": {
+    "./protocol": "./src/protocol.ts",
+    "./broker": "./src/broker.ts",
     ".": {
       "types": "./src/index.ts",
       "import": "./src/index.ts"

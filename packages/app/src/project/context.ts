@@ -15,6 +15,7 @@ import {
 import type { NativeProjectEventBindings } from "./native-events.js";
 
 export interface ProjectContextOptions {
+  services: import("@remixapp/sdk").RemixProjectServices;
   manifest: RemixProjectManifest;
   baseUrl: string;
   events: EventBus;
@@ -28,6 +29,7 @@ export function createProjectContext(
   options: ProjectContextOptions,
 ): RemixAppContext {
   return {
+    ...options.services,
     lifecycle: options.lifecycle,
     project: {
       name: options.manifest.name,

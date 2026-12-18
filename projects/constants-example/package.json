@@ -13,6 +13,6 @@
     "@remixapp/cli": "workspace:*",
     "@remixapp/sdk": "workspace:*",
     "typescript": "^5.8.3",
-    "vite": "^7.0.0"
+    "vite": "^7.3.8"
   }
 }

@@ -1,5 +1,6 @@
 package com.fainthit.remix.core
 
+import com.fainthit.remix.core.management.ManagementRuntime
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -27,6 +28,7 @@ class RemixForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startRuntimeForeground()
+        ManagementRuntime.start(applicationContext)
         RemixMqttRuntime.reload(applicationContext)
 
         return START_STICKY
@@ -35,6 +37,7 @@ class RemixForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        ManagementRuntime.stop()
         RemixMqttRuntime.stop()
         releaseCpuWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)

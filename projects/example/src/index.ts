@@ -23,6 +23,18 @@ export const mount: RemixAppMount = (container, context) => {
     `${context.project.name} ${context.project.version}`,
   );
   header.append(title, subtitle);
+  context.manager.state.set({scene:"home"});
+  context.manager.commands.register("scene",{
+    label:"Change scene",
+    parameters:{label:{type:"string",required:true,label:"Scene"}},
+    execution:"wake-and-run",
+    handler({label}){
+      if(typeof label!=="string") throw Error("Missing label");
+      subtitle.textContent=label;
+      context.manager.state.patch({scene:label});
+      context.manager.events.emit("scene.changed",label);
+    },
+  });
 
   const status = element("p", "example-status", "Mounted");
   const panels = element("section", "example-grid");

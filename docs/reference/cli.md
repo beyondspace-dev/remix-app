@@ -18,7 +18,28 @@ npm run deploy
 | `remix-cli build`  | source config를 검증하고 `.remixprj`를 만듭니다.      |
 | `remix-cli deploy` | 프로젝트를 빌드하고 연결된 Android Host에 설치합니다. |
 
-`--cwd <path>`는 모든 명령에서 프로젝트 루트를 지정합니다. 생략하면 현재 작업 디렉터리를 사용합니다.
+`--cwd <path>`는 dev, build, deploy에서 프로젝트 루트를 지정합니다. 생략하면 현재 작업 디렉터리를 사용합니다.
+
+## 프로젝트 생성
+
+`npm create @remixapp -- --name demo --version 0.1.0 --template svelte`로 시작합니다. 기본값인 `vanilla`와 Svelte 5 기반 `svelte`, 다이얼 화면이 있는 `phone`, 기기별 브로커와 방 ID를 설정할 수 있는 `mqtt`를 지원합니다. MQTT 예제의 주소와 토픽을 사용 환경에 맞게 바꿔 주세요.
+
+## 현장 기기 조회와 명령
+
+[기기를 등록](../guides/management.md)하고 환경 변수 `REMIX_BROKER`, `REMIX_SITE`를 지정합니다. 인증 시 mqtts 주소와 `REMIX_USERNAME`, `REMIX_PASSWORD`를 사용합니다. 비밀번호는 명령 기록이나 소스에 남기지 마세요.
+
+```powershell
+$env:REMIX_BROKER = "mqtts://broker.example.com:8883"
+$env:REMIX_SITE = "site1"
+remix-cli devices
+remix-cli status --device phone1
+remix-cli monitor --group room1
+remix-cli command host.diagnostics --device phone1
+remix-cli command scene --project --device phone1 --args '{"label":"lobby"}'
+remix-cli reset --device phone1
+```
+
+`monitor`는 Ctrl+C로 종료합니다. 명령과 초기화에는 대상 한 종류를 지정합니다. 그룹 명령은 발견된 구성원별로 전송합니다. 상태 조회와 달리 초기화는 현재 회차와 화면을 변경하므로 대상 ID를 확인하세요.
 
 ## dev
 
@@ -83,7 +104,7 @@ remix-cli deploy [--cwd <path>] [--device <serial>] [--no-build] [--legacy]
 | `--no-build`        | 새로 빌드하지 않고 `dist/<name>-<version>.remixprj`를 사용합니다. |
 | `--legacy`          | 개발용 Host의 기존 `run-as` 배포 경로를 사용합니다.               |
 
-기본적으로 deploy는 프로젝트를 먼저 빌드합니다. 그 뒤 ADB port forwarding으로 Host의 로컬 deploy socket에 package stream을 전송하고, SHA-256을 확인한 다음 active project를 교체합니다.
+기본적으로 deploy는 프로젝트를 먼저 빌드합니다. 그 뒤 ADB port forwarding으로 Host의 로컬 deploy socket에 package stream을 전송하고, SHA-256을 확인한 다음 active project를 교체합니다. 지원하는 Host에서는 실행 결과까지 확인합니다. `mounted`는 실행 성공, `needsConfiguration`은 설정 대기, `rolledBack`은 복구를 뜻합니다. 구형 Host의 `installed` 응답은 설치까지만 보장합니다.
 
 ```sh
 remix-cli deploy --device R3CN30ABCDE

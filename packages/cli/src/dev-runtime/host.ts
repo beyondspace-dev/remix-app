@@ -1,3 +1,4 @@
+import { installSimulator, resolveDevManifest } from "./simulator.js";
 import type {
   RemixActionArgsMap,
   RemixActionType,
@@ -11,13 +12,11 @@ import { normalizeRemixActionCall } from "@remixapp/sdk";
 import {
   EventBus,
   SubscriptionScope,
+  createProjectServices,
   createHostPanelContext,
 } from "@remixapp/runtime";
 
-import {
-  setBrowserBrightness,
-  setBrowserOrientation,
-} from "./browser.js";
+import { setBrowserBrightness, setBrowserOrientation } from "./browser.js";
 import { clearDevHostPanel, createDevHost } from "./dom.js";
 import {
   installDevControls,
@@ -45,6 +44,7 @@ export function startRemixDevHost(
 }
 
 class RemixDevHost implements RemixDevHostController {
+  private readonly dev: ReturnType<typeof resolveDevManifest>;
   private readonly deviceState: DeviceState;
   private readonly root: HTMLElement;
   private readonly status: HTMLParagraphElement | null;
@@ -57,6 +57,12 @@ class RemixDevHost implements RemixDevHostController {
   private vibrationRepeatTimer: number | undefined;
 
   constructor(private readonly options: RemixDevHostOptions) {
+    this.root = createDevHost();
+    this.dev = resolveDevManifest(
+      options.manifest,
+      document.querySelector("[data-dev-constants]")!,
+    );
+    options.manifest = this.dev.manifest;
     this.projectModule = options.projectModule;
     this.deviceState = {
       keepScreenOn: options.manifest.screen?.keepOn ?? false,
@@ -68,7 +74,7 @@ class RemixDevHost implements RemixDevHostController {
       captureBack: options.manifest.input?.captureBack ?? true,
     };
     this.events = new EventBus(this.projectSubscriptions);
-    this.root = createDevHost();
+
     this.status = document.querySelector<HTMLParagraphElement>(
       "[data-remix-dev-status]",
     );
@@ -112,6 +118,10 @@ class RemixDevHost implements RemixDevHostController {
       );
     }
 
+    if (this.dev.missing) {
+      this.setStatus("Enter required constants");
+      return;
+    }
     this.setStatus("mounting");
     this.projectSubscriptions = new SubscriptionScope();
     this.events = new EventBus(this.projectSubscriptions);
@@ -185,6 +195,14 @@ class RemixDevHost implements RemixDevHostController {
     events.bindSource("device:status:screen", statusContext.screen);
     events.bindSource("device:status:keyboard", keyboardContext);
 
+    const simulator = installSimulator(
+      document.querySelector("[data-dev-simulator]")!,
+      this.dev.manifest,
+      events,
+      subscriptions,
+      statusContext,
+      invoke,
+    );
     window.visualViewport?.addEventListener("resize", emitKeyboard);
     window.addEventListener("resize", emitKeyboard);
     subscriptions.add(() => {
@@ -193,6 +211,11 @@ class RemixDevHost implements RemixDevHostController {
     });
 
     return {
+      ...createProjectServices(
+        this.options.manifest.projectId ?? this.options.manifest.name,
+        subscriptions.lifecycle,
+        (path) => new URL("resources/" + path, window.location.href).href,
+      ).services,
       lifecycle: subscriptions.lifecycle,
       project: {
         name: this.options.manifest.name,
@@ -200,8 +223,7 @@ class RemixDevHost implements RemixDevHostController {
         manifest: this.options.manifest,
         reset: () => invoke("project.reset"),
       },
-      // Device-specific Constants resolution remains Native-only for now.
-      constants: Object.freeze({}),
+      constants: Object.freeze({ ...this.dev.values }),
       resources: {
         url: (resourcePath) =>
           new URL(`resources/${resourcePath}`, window.location.href).href,
@@ -261,22 +283,8 @@ class RemixDevHost implements RemixDevHostController {
       },
       events,
       mqtt: {
-        getStatus: async (connection) => ({
-          connection,
-          state: "disconnected",
-          reason: "MQTT is only available in the Android Host",
-        }),
-        publish: async (connection, topic, payload, options) => {
-          await invoke("mqtt.publish", {
-            connection,
-            topic,
-            payload:
-              typeof payload === "string"
-                ? { text: payload }
-                : { base64: encodeBase64(payload) },
-            ...options,
-          });
-        },
+        getStatus: async (connection) => simulator.connected(connection),
+        publish: simulator.publish,
       },
       host: {
         panel: {
@@ -322,7 +330,8 @@ class RemixDevHost implements RemixDevHostController {
         this.setStatus("screen wake requested");
         return;
       case "device.screen.setKeepOn": {
-        const { enabled } = action.args as RemixActionArgsMap["device.screen.setKeepOn"];
+        const { enabled } =
+          action.args as RemixActionArgsMap["device.screen.setKeepOn"];
         this.deviceState.keepScreenOn = enabled;
         if (enabled) await this.requestWakeLock();
         else await this.releaseWakeLock();
@@ -331,14 +340,16 @@ class RemixDevHost implements RemixDevHostController {
         return;
       }
       case "device.screen.setAutoBrightness": {
-        const { enabled } = action.args as RemixActionArgsMap["device.screen.setAutoBrightness"];
+        const { enabled } =
+          action.args as RemixActionArgsMap["device.screen.setAutoBrightness"];
         this.deviceState.autoBrightness = enabled;
         statusContext.screen.emit();
         this.setStatus(`auto brightness ${enabled ? "enabled" : "disabled"}`);
         return;
       }
       case "device.screen.setBrightness": {
-        const { brightness } = action.args as RemixActionArgsMap["device.screen.setBrightness"];
+        const { brightness } =
+          action.args as RemixActionArgsMap["device.screen.setBrightness"];
         this.deviceState.brightness = brightness;
         setBrowserBrightness(brightness);
         statusContext.screen.emit();
@@ -346,7 +357,8 @@ class RemixDevHost implements RemixDevHostController {
         return;
       }
       case "device.screen.setOrientation": {
-        const { orientation } = action.args as RemixActionArgsMap["device.screen.setOrientation"];
+        const { orientation } =
+          action.args as RemixActionArgsMap["device.screen.setOrientation"];
         this.deviceState.orientation = orientation;
         await setBrowserOrientation(orientation);
         document.documentElement.dataset.remixOrientation = orientation;
@@ -355,31 +367,36 @@ class RemixDevHost implements RemixDevHostController {
         return;
       }
       case "device.screen.setTimeout": {
-        const { timeout } = action.args as RemixActionArgsMap["device.screen.setTimeout"];
+        const { timeout } =
+          action.args as RemixActionArgsMap["device.screen.setTimeout"];
         this.deviceState.screenTimeout = timeout ?? undefined;
         statusContext.screen.emit();
         this.setStatus(`screen timeout ${timeout ?? "restored"}`);
         return;
       }
       case "device.input.captureBack": {
-        const { enabled } = action.args as RemixActionArgsMap["device.input.captureBack"];
+        const { enabled } =
+          action.args as RemixActionArgsMap["device.input.captureBack"];
         this.deviceState.captureBack = enabled;
         this.setStatus(`back capture ${enabled ? "enabled" : "disabled"}`);
         return;
       }
       case "device.input.captureKeys": {
-        const { keys } = action.args as RemixActionArgsMap["device.input.captureKeys"];
+        const { keys } =
+          action.args as RemixActionArgsMap["device.input.captureKeys"];
         this.deviceState.capturedKeys = new Set(keys);
         this.setStatus(`captured keys: ${keys.join(", ") || "none"}`);
         return;
       }
       case "device.audio.setVolume": {
-        const { volume } = action.args as RemixActionArgsMap["device.audio.setVolume"];
+        const { volume } =
+          action.args as RemixActionArgsMap["device.audio.setVolume"];
         this.setStatus(`media volume ${volume.toFixed(2)}`);
         return;
       }
       case "device.vibration.play": {
-        const effect = action.args as RemixActionArgsMap["device.vibration.play"];
+        const effect =
+          action.args as RemixActionArgsMap["device.vibration.play"];
         this.playVibration(effect);
         this.setStatus(vibrationStatus(effect));
         return;
@@ -390,7 +407,8 @@ class RemixDevHost implements RemixDevHostController {
         return;
       }
       case "mqtt.publish":
-        throw new Error("MQTT publishing is only available in the Android Host.");
+        this.setStatus("Simulated MQTT publish");
+        return;
       case "project.reset":
         await this.resetProject();
         return;
@@ -408,7 +426,8 @@ class RemixDevHost implements RemixDevHostController {
         );
         return;
       case "host.panel.status.setText": {
-        const { id, text } = action.args as RemixActionArgsMap["host.panel.status.setText"];
+        const { id, text } =
+          action.args as RemixActionArgsMap["host.panel.status.setText"];
         hostPanel.status.setText(id, text);
         return;
       }
@@ -497,7 +516,9 @@ class RemixDevHost implements RemixDevHostController {
   }
 }
 
-function browserVibrationPattern(effect: RemixVibrationEffect): number | number[] {
+function browserVibrationPattern(
+  effect: RemixVibrationEffect,
+): number | number[] {
   if (effect.kind === "oneShot") {
     return effect.duration;
   }

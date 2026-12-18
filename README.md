@@ -49,7 +49,7 @@ See [Project package](docs/concepts/project-package.md) for the complete build a
 
 ## Quick start
 
-Node.js 20 or later is required.
+Use Node.js 24 and npm in any working folder. No repository checkout is required. See the [Korean walkthrough](docs/getting-started/locker/README.md) for the Svelte template and Desktop Manager.
 
 Create a project:
 
@@ -137,7 +137,7 @@ See [RemixAppContext](docs/reference/context.md) and [Project lifecycle](docs/co
 
 remixApp is designed for controlled devices running trusted project packages. It is not a sandbox for untrusted third-party code.
 
-The current system focuses on one active project per Host. Project signing, encryption, delta updates, remote OTA delivery, and automatic rollback after a project load failure are not currently provided.
+The current system focuses on one active project per Host. The Host restores the last working project if a new package fails to mount. See [Desktop Manager and field operations (Korean)](docs/guides/management.md) for remote monitoring and commands through an external MQTT broker. Project signing, encryption, delta updates, and remote OTA delivery remain out of scope.
 
 ## Repository development
 

@@ -120,7 +120,7 @@ Host가 지원하는 값보다 크면 package가 더 새로운 형식이므로 �
 
 ### runtimeApiVersion
 
-`RemixAppContext`, event와 action 계약의 버전입니다. 현재 SDK/Host runtime API는 `5`이며 현재 Host가 요구하는 최소 버전은 `2`입니다.
+`RemixAppContext`, event와 action 계약의 버전입니다. 현재 SDK/Host runtime API는 `6`이며 현재 Host가 요구하는 최소 버전은 `2`입니다.
 
 ### builtWith
 
@@ -197,7 +197,7 @@ unpacked directory 자체는 `.remixprj` 파일이 아니므로 Android deploy �
 
 Host는 package를 app private storage의 staging directory에 unzip하고 active slot으로 교체합니다. ZIP entry가 staging directory 밖을 가리키는 path traversal은 canonical path 검사로 무시합니다.
 
-filesystem active slot 교체 중 실패하면 가능한 경우 이전 directory를 복원합니다. 그러나 새 active package가 교체된 뒤 manifest, style 또는 module load에서 실패하는 경우를 위한 사용자-facing rollback 기능은 현재 제공하지 않습니다. 새 package는 build와 실제 Host load를 배포 전에 검증하세요.
+새 프로젝트가 정상 실행될 때까지 직전 패키지와 설정을 보존합니다. 실행에 실패하면 이전 버전을 복원합니다. 최초 설치와 설정 대기는 예외입니다. [복원 절차](../guides/management.md#운영자-복구)를 참고하세요.
 
 ## 현재 제외 범위
 
@@ -206,7 +206,6 @@ filesystem active slot 교체 중 실패하면 가능한 경우 이전 directory
 - resource hashing
 - delta update
 - 여러 version 보관 및 선택
-- load 실패 후 자동 rollback
 
 ## 관련 문서
 

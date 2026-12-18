@@ -27,12 +27,13 @@ export interface LoadedProject {
 }
 
 export interface RemixProjectStartResult {
+  rollbackReason?: string;
   baseUrl: string;
   manifest: RemixProjectManifest;
   configuration: RemixProjectConfigurationReady;
 }
 
 export interface RemixProjectRuntimeOptions {
-  onKey?: (event: RemixKeyEvent) => void;
+  onKey?: (event: RemixKeyEvent) => boolean;
   hostPanel?: RemixHostPanelContext;
 }

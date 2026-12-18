@@ -1,5 +1,6 @@
 package com.fainthit.remix.core
 
+import com.fainthit.remix.core.project.ProjectSlots
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.KeyguardManager
@@ -468,34 +469,10 @@ class RemixCore(private val activity: Activity) {
     }
 
     fun installProjectPackage(path: String): InstalledProject {
-        val projectsDirectory = File(context.filesDir, "remix/projects")
-        val stagingDirectory = File(projectsDirectory, "staging")
+        ProjectSlots.install(context) { directory ->
+            openProjectPackage(path).use { unzipProject(it, directory) }
+        }
         val activeDirectory = activeProjectDirectory()
-        val previousDirectory = File(projectsDirectory, "previous")
-
-        stagingDirectory.deleteRecursively()
-        stagingDirectory.mkdirs()
-
-        openProjectPackage(path).use { input ->
-            unzipProject(input, stagingDirectory)
-        }
-
-        previousDirectory.deleteRecursively()
-
-        if (activeDirectory.exists() && !activeDirectory.renameTo(previousDirectory)) {
-            stagingDirectory.deleteRecursively()
-            throw IllegalStateException("Failed to move current project out of the active slot")
-        }
-
-        if (!stagingDirectory.renameTo(activeDirectory)) {
-            activeDirectory.deleteRecursively()
-            if (previousDirectory.exists()) {
-                previousDirectory.renameTo(activeDirectory)
-            }
-            throw IllegalStateException("Failed to move staged project into the active slot")
-        }
-
-        previousDirectory.deleteRecursively()
         RemixForegroundService.syncActiveProject(context)
         return InstalledProject(true, activeDirectory.absolutePath, directoryUrl(activeDirectory))
     }
@@ -653,10 +630,14 @@ class RemixCore(private val activity: Activity) {
     private fun unzipProject(input: InputStream, targetDirectory: File) {
         val targetRoot = targetDirectory.canonicalFile
 
+        var remaining = 1024L * 1024 * 1024
+        var entries = 0
+        val buffer = ByteArray(64 * 1024)
         ZipInputStream(input).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
 
+                require(++entries <= 20000) { "Too many package entries" }
                 if (entry.name.isBlank()) {
                     zip.closeEntry()
                     continue
@@ -664,17 +645,20 @@ class RemixCore(private val activity: Activity) {
 
                 val target = File(targetRoot, entry.name).canonicalFile
 
-                if (!isInsideDirectory(targetRoot, target)) {
-                    zip.closeEntry()
-                    continue
-                }
+                require(isInsideDirectory(targetRoot, target)) { "Invalid package path" }
 
                 if (entry.isDirectory) {
                     target.mkdirs()
                 } else {
                     target.parentFile?.mkdirs()
                     FileOutputStream(target).use { output ->
-                        zip.copyTo(output)
+                        while (true) {
+                            val n = zip.read(buffer)
+                            if (n < 0) break
+                            remaining -= n
+                            require(remaining >= 0) { "Unpacked package exceeds 1 GiB" }
+                            output.write(buffer, 0, n)
+                        }
                     }
                 }
 

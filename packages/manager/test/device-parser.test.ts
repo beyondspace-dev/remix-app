@@ -57,6 +57,16 @@ test("decodes fragmented track-devices frames", () => {
   decoder.finish();
 });
 
+test("Windows adb expands line endings outside the frame length", () => {
+  const decoder = new AdbDeviceFrameDecoder();
+  assert.deepEqual(decoder.push(Buffer.from("0009a device\r")), []);
+  assert.deepEqual(decoder.push(Buffer.from("\n0000")), [
+    [{ serial: "a", state: "device" }],
+    [],
+  ]);
+  decoder.finish();
+});
+
 test("distinguishes Device Owner and parses Remix package versions", () => {
   assert.equal(
     parseDeviceOwner(
@@ -66,7 +76,9 @@ test("distinguishes Device Owner and parses Remix package versions", () => {
     "com.fainthit.remix/.RemixDeviceAdminReceiver",
   );
   assert.deepEqual(
-    parsePackageVersion("    versionCode=42 minSdk=24\n    versionName=1.4.0\n"),
+    parsePackageVersion(
+      "    versionCode=42 minSdk=24\n    versionName=1.4.0\n",
+    ),
     { versionName: "1.4.0", versionCode: 42 },
   );
 });

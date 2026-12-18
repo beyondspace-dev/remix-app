@@ -44,14 +44,15 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "mqtt": "^5.14.1",
     "@remixapp/sdk": "0.4.0",
-    "archiver": "^7.0.1",
-    "vite": "^7.0.0"
+    "yazl": "^3.3.1",
+    "vite": "^7.3.8"
   },
   "devDependencies": {
     "@remixapp/manager": "workspace:*",
     "@remixapp/runtime": "0.4.0",
-    "@types/archiver": "^6.0.3",
+    "@types/yazl": "^3.3.1",
     "@types/node": "^24.0.0",
     "tsup": "^8.5.1"
   }

@@ -1,5 +1,8 @@
 package com.fainthit.remix.core
 
+import com.fainthit.remix.core.management.ManagementRuntime
+import org.json.JSONObject
+import org.json.JSONArray
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
@@ -19,6 +22,7 @@ import com.fainthit.remix.core.mqtt.RemixMqttStatus
 import com.fainthit.remix.core.actions.RemixNativeActionRegistry
 import com.fainthit.remix.core.nativeevents.RemixNativeEventConfigLoader
 import com.fainthit.remix.core.nativeevents.RemixNativeEventEngine
+import com.fainthit.remix.core.project.ProjectSlots
 import com.fainthit.remix.core.project.RemixProjectConfigRepository
 import com.fainthit.remix.core.project.RemixProjectConfiguration
 import com.fainthit.remix.core.vibration.RemixVibrationController
@@ -33,8 +37,165 @@ import androidx.core.view.ViewCompat
 
 @CapacitorPlugin(name = "RemixCore")
 class RemixCorePlugin : Plugin() {
+    private val management = object : ManagementRuntime.Host {
+        override fun state(): JSONObject {
+            val screen = implementation.getScreenStatus()
+            val battery = implementation.getBatteryStatus()
+            val policy = implementation.getDevicePolicyState()
+            val network = context.getSystemService(ConnectivityManager::class.java)
+            val link = network?.getLinkProperties(network.activeNetwork)
+            val ip = link?.linkAddresses?.firstOrNull { it.address is java.net.Inet4Address }?.address?.hostAddress
+            return JSONObject()
+                .put("battery", battery.level).put("charging", battery.charging)
+                .put("interactive", screen.interactive).put("brightness", screen.brightness)
+                .put("volume", implementation.getMediaVolume().volume)
+                .put("hostVersion", context.packageManager.getPackageInfo(context.packageName, 0).versionName)
+                .put("androidVersion", android.os.Build.VERSION.RELEASE)
+                .put("model", android.os.Build.MODEL).put("ip", ip)
+                .put("network", implementation.getNetworkStatus().type)
+                .put("deviceOwner", policy.deviceOwner).put("kiosk", policy.lockTaskActive)
+                .put("freeBytes", context.filesDir.usableSpace)
+                .apply {
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        network?.getNetworkCapabilities(network.activeNetwork)?.signalStrength?.let {
+                            if (it != Int.MIN_VALUE) put("signalDbm", it)
+                        }
+                    }
+                }
+        }
+
+        override fun mqtt() = JSONArray(RemixMqttRuntime.getStatuses().map(::mqttStatusObject))
+
+        override fun execute(channel: String, command: JSONObject) {
+            val id = command.getString("id")
+            val type = command.getString("type")
+            val args = command.getJSONObject("args")
+            if (channel == "host") {
+                when (type) {
+                    "device.screen.sleep" -> {
+                        val policy = context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+                        checkNotNull(policy).lockNow()
+                    }
+                    "device.identify" -> {
+                        implementation.wakeScreen()
+                        android.widget.Toast.makeText(context, "remixApp · " + android.os.Build.MODEL, android.widget.Toast.LENGTH_LONG).show()
+                        nativeActions.execute("device.vibration.play", JSONObject().put("kind","oneShot").put("duration",800)) {}
+                    }
+                    "device.screen.wake", "device.screen.setBrightness", "device.audio.setVolume",
+                    "device.vibration.play", "device.vibration.stop" -> {
+                        nativeActions.execute(type, args) { error ->
+                            activity.runOnUiThread { ManagementRuntime.complete(id, error = error?.message) }
+                        }
+                        return
+                    }
+                    "project.constants.get" -> {
+                        val config = projectConfigurationObject(RemixProjectConfigRepository.loadActiveConfiguration(context))
+                        config.remove("manifest")
+                        val overrides=JSONObject()
+                        val fields = config.getJSONArray("constants")
+                        for (i in 0 until fields.length()) {
+                            val f = fields.getJSONObject(i)
+                            if (f.optJSONObject("metadata")?.optBoolean("sensitive") == true) {
+                                f.remove("value")
+                                f.remove("default")
+                            } else if(f.optBoolean("hasOverride")) overrides.put(f.getString("id"), f.getString("value"))
+                        }
+                        ManagementRuntime.complete(id, config.put("overrides",overrides))
+                        return
+                    }
+                    "host.preview" -> {
+                        check(projectRuntimeMounted)
+                        check(!adminVisible) { "Operator panel hidden from previews" }
+                        val view = bridge.webView
+                        check(view.width > 0 && view.height > 0)
+                        val scale = minOf(1f, 640f / maxOf(view.width, view.height))
+                        val bitmap = android.graphics.Bitmap.createBitmap(
+                            (view.width * scale).toInt(), (view.height * scale).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
+                        try {
+                            val canvas = android.graphics.Canvas(bitmap)
+                            canvas.scale(scale, scale)
+                            view.draw(canvas)
+                            val stream = java.io.ByteArrayOutputStream()
+                            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 65, stream)
+                            ManagementRuntime.complete(id, JSONObject().put("jpeg", Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)))
+                        } finally { bitmap.recycle() }
+                        return
+                    }
+                    "project.reset", "project.reload", "project.rollback", "project.constants.set", "session.start", "session.end" -> {
+                        sendCommand(channel, command)
+                        return
+                    }
+                    else -> error("Unknown host command")
+                }
+                ManagementRuntime.complete(id)
+            } else sendCommand(channel, command)
+        }
+    }
+
+    private fun sendCommand(channel: String, command: JSONObject) {
+        notifyListeners("managementCommand", JSObject(command.toString()).apply { put("channel", channel) })
+    }
+
+    @PluginMethod
+    fun managementUpdate(call: PluginCall) {
+        activity.runOnUiThread {
+            if(call.data.has("adminVisible")) adminVisible=call.data.optBoolean("adminVisible")
+            if(call.data.has("runtimeId")) lastPulse=android.os.SystemClock.elapsedRealtime()
+            ManagementRuntime.update(call.data)
+            call.resolve()
+        }
+    }
+
+    @PluginMethod
+    fun managementComplete(call: PluginCall) {
+        activity.runOnUiThread {
+            ManagementRuntime.complete(call.data.optString("id"), call.data.opt("result"), call.getString("error"))
+            call.resolve()
+        }
+    }
+
+    private var adminVisible=false
+    private var resumed=false
+    private var lastPulse=0L
+    private val watchdogHandler=android.os.Handler(android.os.Looper.getMainLooper())
+    private val watchdog=object:Runnable {
+        override fun run(){
+            if(activePlugin!==this@RemixCorePlugin) return
+            val now=android.os.SystemClock.elapsedRealtime()
+            if(resumed && projectRuntimeMounted && !adminVisible && now-lastPulse>60000 &&
+               now-lastRecovery>300000 && operatorSettings.getBoolean("watchdog",false)){
+                lastRecovery=now
+                ManagementRuntime.log("Unresponsive WebView: restarting Activity")
+                activity.recreate()
+                return
+            }
+            watchdogHandler.postDelayed(this,10000)
+        }
+    }
+    private val operatorSettings get()=context.getSharedPreferences("remix-operator-settings", Context.MODE_PRIVATE)
+
+    @PluginMethod
+    fun recoveryOptions(call:PluginCall){
+        val edit=operatorSettings.edit()
+        call.getBoolean("watchdog")?.let {edit.putBoolean("watchdog",it)}
+        call.getBoolean("boot")?.let {edit.putBoolean("boot",it)}
+        edit.apply()
+        call.resolve(JSObject().apply{
+            put("watchdog",operatorSettings.getBoolean("watchdog",false))
+            put("boot",operatorSettings.getBoolean("boot",false))
+        })
+    }
+    private val adminGate by lazy { AdminGate(activity) }
+    @PluginMethod
+    fun adminAccess(call:PluginCall) {
+        activity.runOnUiThread {
+            adminGate.request(call.getBoolean("change",false)==true) { granted ->
+                call.resolve(JSObject().apply {put("granted",granted)})
+            }
+        }
+    }
+
     private lateinit var implementation: RemixCore
-    private lateinit var deployServer: RemixDeployServer
     private lateinit var vibration: RemixVibrationController
     private var batteryReceiver: BroadcastReceiver? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -52,6 +213,7 @@ class RemixCorePlugin : Plugin() {
     private var projectRuntimeMounted = false
     private val mqttListener = object : RemixMqttRuntime.Listener {
         override fun onStatus(status: RemixMqttStatus) {
+            activity.runOnUiThread { ManagementRuntime.snapshot() }
             val payload = mqttStatusObject(status)
             nativeEventEngine.onEvent(RemixEventNames.MQTT_STATUS, payload)
             notifyListeners(RemixEventNames.MQTT_STATUS, payload)
@@ -66,6 +228,7 @@ class RemixCorePlugin : Plugin() {
 
     override fun load() {
         implementation = RemixCore(activity)
+        runCatching { if(ProjectSlots.recover(context)) RemixDeployServer.markDeployment("rolledBack") }.onFailure { Log.e(TAG,"Recovery failed",it) }
         vibration = RemixVibrationController(context)
         nativeActions = RemixNativeActionRegistry(
             core = implementation,
@@ -90,20 +253,12 @@ class RemixCorePlugin : Plugin() {
         )
         reloadNativeEventConfig()
         activePlugin = this
+        watchdogHandler.post(watchdog)
+        ManagementRuntime.attach(management)
         exitAppScheduled = false
         RemixMqttRuntime.addListener(mqttListener)
         RemixForegroundService.syncActiveProject(context)
-        deployServer = RemixDeployServer(
-            context = context,
-            install = { path -> implementation.installProjectPackage(path) },
-            onInstalled = {
-                activity.runOnUiThread {
-                    if (!activity.isFinishing && !activity.isDestroyed) {
-                        activity.recreate()
-                    }
-                }
-            },
-        ).also { it.start() }
+        ensureDeployServer(context.applicationContext)
     }
 
     @PluginMethod
@@ -133,7 +288,12 @@ class RemixCorePlugin : Plugin() {
         if (mounted) reloadNativeEventConfig()
         nativeEventEngine.setProjectMounted(mounted)
         syncNativeEventSources(mounted)
-        call.resolve()
+        activity.runOnUiThread {
+            val status = call.getString("status") ?: if (mounted) "mounted" else "stopped"
+            if(status=="needsConfiguration") RemixDeployServer.markDeployment(status)
+            ManagementRuntime.status(status, call.getString("projectId"), call.getString("version"), call.getString("runtimeId"))
+            call.resolve()
+        }
     }
 
     @PluginMethod
@@ -335,6 +495,27 @@ class RemixCorePlugin : Plugin() {
     }
 
     @PluginMethod
+    fun projectSlot(call: PluginCall) {
+        try {
+            val operation = call.getString("operation")
+            val restored = when (operation) {
+                "begin" -> { ProjectSlots.begin(context); false }
+                "confirm" -> { ProjectSlots.confirm(context); false }
+                "failed", "rollback" -> ProjectSlots.rollback(context, operation == "failed")
+                "status" -> false
+                else -> error("Invalid slot operation")
+            }
+            if (operation=="confirm") RemixDeployServer.markDeployment("mounted")
+            if (operation=="failed") RemixDeployServer.markDeployment(if(restored) "rolledBack" else "failed")
+            if (restored) RemixForegroundService.syncActiveProject(context)
+            call.resolve(JSObject().apply {
+                put("restored", restored)
+                put("available", java.io.File(context.filesDir,"remix/projects/previous").isDirectory)
+            })
+        } catch (e: Exception) { call.reject(e.message, e) }
+    }
+
+    @PluginMethod
     fun getActiveProject(call: PluginCall) {
         val project = implementation.getActiveProject()
         call.resolve(projectObject(project))
@@ -375,6 +556,7 @@ class RemixCorePlugin : Plugin() {
                 projectId,
                 revision,
                 overrides,
+                preserveSensitive = call.getBoolean("preserveSensitive", false) == true,
             )
             RemixMqttRuntime.reload(context)
             reloadNativeEventConfig()
@@ -463,6 +645,9 @@ class RemixCorePlugin : Plugin() {
     }
 
     override fun handleOnResume() {
+        resumed=true
+        lastPulse=android.os.SystemClock.elapsedRealtime()
+        ManagementRuntime.activity(true)
         nativeEventEngine.setActivityResumed(true)
         implementation.applySystemUiMode()
         emitScreenStatusIfActive()
@@ -473,13 +658,16 @@ class RemixCorePlugin : Plugin() {
     }
 
     override fun handleOnPause() {
+        resumed=false
+        ManagementRuntime.activity(false)
         nativeEventEngine.setActivityResumed(false)
         emitLifecycle("paused")
         super.handleOnPause()
     }
 
     override fun handleOnDestroy() {
-        if (::deployServer.isInitialized) deployServer.close()
+        watchdogHandler.removeCallbacks(watchdog)
+        ManagementRuntime.detach(management)
         vibration.close()
         nativeEventEngine.close()
         stopBatteryStatusUpdatesSilently()
@@ -602,6 +790,8 @@ class RemixCorePlugin : Plugin() {
         return JSObject().apply {
             put("connection", status.connection)
             put("state", status.state)
+            put("subscriptionState", status.subscriptionState)
+            put("ready",status.ready)
             put("revision", status.revision)
             status.reason?.let { put("reason", it) }
         }
@@ -636,6 +826,7 @@ class RemixCorePlugin : Plugin() {
             put("missing", JSArray(configuration.missing))
             put("constants", JSArray(configuration.constants.map { constant ->
                 JSObject().apply {
+                    put("metadata", constant.metadata)
                     put("id", constant.id)
                     put("required", constant.required)
                     put("hasDefault", constant.hasDefault)
@@ -786,6 +977,26 @@ class RemixCorePlugin : Plugin() {
     }
 
     companion object {
+        // ADB polling must survive activity.recreate(). Do not hold an old Activity here.
+        private var lastRecovery = -300001L
+        private var server: RemixDeployServer? = null
+
+        @Synchronized
+        private fun ensureDeployServer(application: Context) {
+            if(server!=null) return
+            server = RemixDeployServer(
+                context = application,
+                install = { path ->
+                    checkNotNull(activePlugin) { "Host is restarting" }.implementation.installProjectPackage(path)
+                },
+                onInstalled = {
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        activePlugin?.activity?.let { if(!it.isFinishing && !it.isDestroyed) it.recreate() }
+                    }
+                },
+            ).also { it.start() }
+        }
+
         private const val TAG = "RemixCorePlugin"
 
         @Volatile
@@ -830,7 +1041,7 @@ class RemixCorePlugin : Plugin() {
             val shouldCapture = if (key == "BACK") {
                 captureBack || key in capturedKeys
             } else {
-                key in capturedKeys
+                key in capturedKeys || key == "VOLUME_UP" || key == "VOLUME_DOWN"
             }
 
             if (shouldExitApp) {
@@ -853,7 +1064,9 @@ class RemixCorePlugin : Plugin() {
             val plugin = activePlugin ?: return
             exitAppScheduled = true
             plugin.activity.window.decorView.post {
-                plugin.implementation.exitApp()
+                plugin.adminGate.request(false) { granted ->
+                    if(granted) plugin.implementation.exitApp() else exitAppScheduled=false
+                }
             }
         }
 

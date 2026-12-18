@@ -3,10 +3,21 @@
     <h1 data-project-title>REMIX APP</h1>
     <p data-host-status>Loading project...</p>
     <div class="host-actions buttons">
-      <button type="button" data-reset>Reset</button>
+      <button type="button" data-reset disabled>Reset</button>
+      <button type="button" data-rollback disabled>Restore previous</button>
+      <button type="button" data-retry>Reload</button>
+      <button type="button" data-pin>Set PIN</button>
+      <select data-combo aria-label="Hold keys for 3 seconds">
+        <option value="both">Hold VOL+ and VOL−</option>
+        <option value="VOLUME_UP">Hold VOL+</option>
+        <option value="VOLUME_DOWN">Hold VOL−</option>
+      </select>
+      <button type="button" data-close>Close</button>
       <button type="button" data-import-project>Import project</button>
       <button type="button" data-exit-app>Exit app</button>
     </div>
+    <label><input type="checkbox" data-watchdog> Restart unresponsive project after 60 seconds</label>
+    <label><input type="checkbox" data-boot> Launch Host on boot (Device Owner)</label>
     <hr />
     <section>
       <div class="status" data-project-panel-status></div>

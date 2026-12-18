@@ -42,13 +42,14 @@ export async function deployProject(options: DeployOptions): Promise<void> {
   } else {
     const packageStat = await stat(packagePath);
     const sha256 = await hashFile(packagePath);
-    await deployProjectToDevice({
+    const status = await deployProjectToDevice({
       adbPath: adb,
       deviceSerial: device.serial,
       source: createReadStream(packagePath),
       size: packageStat.size,
       sha256,
     });
+    console.log("Host status:",status);
   }
 
   console.log(`Deployed ${packagePath} to ${device.serial}`);

@@ -8,6 +8,7 @@ import org.json.JSONObject
 import java.io.File
 
 data class RemixProjectConstantState(
+    val metadata: JSONObject,
     val id: String,
     val required: Boolean,
     val hasDefault: Boolean,
@@ -53,6 +54,7 @@ object RemixProjectConfigRepository {
         projectId: String,
         revision: Int,
         overrides: Map<String, String>,
+        preserveSensitive: Boolean = false,
     ): RemixProjectConfiguration {
         val rawManifest = loadRawActiveManifest(context)
         val activeProject = rawManifest.optString("name").takeIf { it.isNotEmpty() }
@@ -70,6 +72,12 @@ object RemixProjectConfigRepository {
         val unknown = overrides.keys.firstOrNull { it !in definitions }
         require(unknown == null) { "Unknown project constant: $unknown" }
 
+        val values = if (preserveSensitive) {
+            val hidden = definitions.filterValues { it.metadata.optBoolean("sensitive") }.keys
+            require(overrides.keys.none { it in hidden }) { "Edit sensitive constants on the device" }
+            overrides + stored.overrides.filterKeys { it in hidden }
+        } else overrides
+
         val nextRevision = stored.revision + 1
         val configuration = resolveConfiguration(
             context,
@@ -78,13 +86,13 @@ object RemixProjectConfigRepository {
             projectId,
             nextRevision,
             definitions,
-            overrides,
+            values,
         )
         require(configuration.status == STATUS_READY) {
             "Required project constants are missing: ${configuration.missing.joinToString(", ")}"
         }
 
-        writeStored(context, projectId, nextRevision, overrides)
+        writeStored(context, projectId, nextRevision, values)
         return configuration
     }
 
@@ -115,7 +123,9 @@ object RemixProjectConfigRepository {
                 definition.hasDefault -> definition.defaultValue
                 else -> null
             }
+            if (value != null) validateValue(id, definition.metadata, value)
             RemixProjectConstantState(
+                definition.metadata,
                 id,
                 definition.required,
                 definition.hasDefault,
@@ -194,7 +204,10 @@ object RemixProjectConfigRepository {
                 require(authored is Boolean) { "Project constant $id required must be a boolean" }
                 authored
             } else false
-            result[id] = ConstantDefinition(hasDefault, defaultValue, required)
+            val meta = JSONObject(value.toString())
+            meta.remove("default")
+            meta.remove("required")
+            result[id] = ConstantDefinition(hasDefault, defaultValue, required, meta)
         }
 
         return result
@@ -314,10 +327,34 @@ object RemixProjectConfigRepository {
     private fun preferences(context: Context) =
         context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
+    private fun validateValue(id:String, meta:JSONObject, value:String) {
+        if (value.isEmpty() && meta.optBoolean("allowEmpty",true)) return
+        require(value.isNotEmpty()) { "$id cannot be empty" }
+        val metric = when(meta.optString("type","string")) {
+            "number" -> value.toDoubleOrNull()?.takeIf { it.isFinite() } ?: error("$id requires a number")
+            "boolean" -> { require(value=="true" || value=="false") { "$id requires a boolean" }; return }
+            "select" -> {
+                val options=meta.getJSONArray("options")
+                require((0 until options.length()).any {
+                    (options.optJSONObject(it)?.optString("value") ?: options.optString(it)) == value
+                }) { "$id invalid choice" }
+                return
+            }
+            "string" -> {
+                if (meta.has("pattern")) require(Regex(meta.getString("pattern")).matches(value)) { "$id invalid format" }
+                value.length.toDouble()
+            }
+            else -> error("$id invalid type")
+        }
+        if(meta.has("min")) require(metric>=meta.getDouble("min")) { "$id too small" }
+        if(meta.has("max")) require(metric<=meta.getDouble("max")) { "$id too large" }
+    }
+
     private data class ConstantDefinition(
         val hasDefault: Boolean,
         val defaultValue: String?,
         val required: Boolean,
+        val metadata: JSONObject,
     )
 
     private data class StoredConstants(val revision: Int, val overrides: Map<String, String>)
@@ -330,7 +367,7 @@ object RemixProjectConfigRepository {
     private val CONSTANT_TEMPLATE_PATTERN = Regex(
         "\\{\\{Constants\\.([A-Za-z][A-Za-z0-9_]*)\\}\\}",
     )
-    private val DEFINITION_FIELDS = setOf("default", "required")
+    private val DEFINITION_FIELDS = setOf("default","required","label","description","type","placeholder","options","min","max","pattern","group","sensitive","allowEmpty")
     private val RUNTIME_FIELDS = listOf("screen", "input", "mqtt", "nativeEvents")
     private val SCREEN_ORIENTATIONS = setOf(
         "portrait", "landscape", "reversePortrait", "reverseLandscape", "sensor",

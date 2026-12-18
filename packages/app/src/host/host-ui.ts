@@ -1,4 +1,5 @@
 import "./host-ui.css";
+import { RemixCore } from "@remixapp/core";
 import hostUiHtml from "./host-ui.html?raw";
 
 const HostUiDataMap = {
@@ -7,6 +8,8 @@ const HostUiDataMap = {
   projectContainer: "project-container",
   projectImportButton: "import-project",
   resetButton: "reset",
+  rollbackButton: "rollback",
+  retryButton: "retry",
   hostExitButton: "exit-app",
   projectPanelStatus: "project-panel-status",
   projectPanelButtons: "project-panel-buttons",
@@ -28,7 +31,7 @@ type HostUiNodes = {
     ? HTMLButtonElement
     : k extends `${string}Form`
       ? HTMLFormElement
-    : HTMLElement;
+      : HTMLElement;
 };
 
 export type HostUi = HostUiNodes & {
@@ -53,15 +56,58 @@ export function createHostUi(root: HTMLElement): HostUi {
     }),
   ) as HostUiNodes;
 
+  const watchdog = root.querySelector<HTMLInputElement>("[data-watchdog]")!;
+  const boot = root.querySelector<HTMLInputElement>("[data-boot]")!;
+  void RemixCore.recoveryOptions({}).then((options) => {
+    watchdog.checked = options.watchdog;
+    boot.checked = options.boot;
+  });
+  watchdog.onchange = boot.onchange = () =>
+    void RemixCore.recoveryOptions({
+      watchdog: watchdog.checked,
+      boot: boot.checked,
+    });
+  const combo = root.querySelector<HTMLSelectElement>("[data-combo]")!;
+  combo.value = localStorage.getItem("remix-admin-keys") ?? "both";
+  combo.onchange = () => localStorage.setItem("remix-admin-keys", combo.value);
+  root.querySelector<HTMLButtonElement>("[data-pin]")!.onclick = async () => {
+    const { granted } = await RemixCore.adminAccess({ change: true });
+    nodes.hostStatus.textContent = granted
+      ? "PIN settings saved"
+      : "PIN unchanged";
+  };
+  root.querySelector<HTMLButtonElement>("[data-close]")!.onclick = () =>
+    ui.showProjectPage();
+  let idle = 0;
+  let entering = false;
+  const refresh = () => {
+    clearTimeout(idle);
+    if (!hostAdmin.hidden)
+      idle = window.setTimeout(() => ui.showProjectPage(), 120000);
+  };
+  for (const type of ["pointerdown", "input", "keydown"])
+    hostAdmin.addEventListener(type, refresh);
   const ui = {
     ...nodes,
     isAdminVisible: () => !hostAdmin.hidden,
-    showAdminPage() {
-      hostAdmin.hidden = false;
-      ui.projectContainer.hidden = true;
+    async showAdminPage() {
+      if (entering || !hostAdmin.hidden) return;
+      entering = true;
+      try {
+        if (!(await RemixCore.adminAccess({})).granted) return;
+        await RemixCore.managementUpdate({ adminVisible: true });
+        hostAdmin.hidden = false;
+        ui.projectContainer.hidden = true;
+        refresh();
+      } finally {
+        entering = false;
+      }
     },
     showProjectPage() {
+      if (nodes.resetButton.disabled && !hostAdmin.hidden) return;
+      clearTimeout(idle);
       hostAdmin.hidden = true;
+      void RemixCore.managementUpdate({ adminVisible: false });
       ui.projectContainer.hidden = false;
     },
     toggleAdminPage() {

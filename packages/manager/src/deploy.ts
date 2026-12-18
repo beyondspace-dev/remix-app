@@ -31,12 +31,15 @@ export interface DeployProjectOptions {
 interface DeployResponse {
   ok: boolean;
   sha256?: string;
+  deploymentId?: string;
+  deployment?: { id: string; sha256: string; status: string };
   error?: string;
 }
 
+export type DeploymentStatus = "mounted" | "needsConfiguration" | "installed";
 export async function deployProject(
   options: DeployProjectOptions,
-): Promise<void> {
+): Promise<DeploymentStatus> {
   if (!Number.isSafeInteger(options.size) || options.size <= 0) {
     throw new ManagerError(
       "Project package size must be a positive safe integer",
@@ -67,7 +70,7 @@ export async function deployProject(
   const port = createForward(options.adbPath, options.deviceSerial);
   try {
     await waitForServer(port);
-    await uploadProject(port, options);
+    return await uploadProject(port, options);
   } finally {
     runAdb(
       options.adbPath,
@@ -103,7 +106,6 @@ async function waitForServer(port: number): Promise<void> {
     try {
       socket = await connect(port);
       socket.write(requestHeader(0, ZERO_SHA256));
-      socket.end();
       const response = await readResponse(socket);
       if (response.ok) return;
       lastError = new Error(
@@ -125,7 +127,7 @@ async function waitForServer(port: number): Promise<void> {
 async function uploadProject(
   port: number,
   options: DeployProjectOptions,
-): Promise<void> {
+): Promise<DeploymentStatus> {
   const socket = await connect(port);
   const hash = createHash("sha256");
   let transferred = 0;
@@ -163,7 +165,6 @@ async function uploadProject(
     }
 
     options.onProgress?.({ phase: "installing" });
-    socket.end();
     const response = await readResponse(socket);
     if (!response.ok) {
       throw new ManagerError(response.error ?? "Project deploy failed");
@@ -174,12 +175,48 @@ async function uploadProject(
       throw new ManagerError("Project package SHA-256 verification failed");
     }
 
+    const status = response.deploymentId
+      ? await waitForMount(port, response.deploymentId, localHash)
+      : "installed";
     options.onProgress?.({ phase: "done" });
+    return status;
   } catch (error) {
     socket.destroy();
     if (error instanceof ManagerError) throw error;
     throw new ManagerError(errorMessage(error));
   }
+}
+
+async function waitForMount(
+  port: number,
+  id: string,
+  hash: string,
+): Promise<DeploymentStatus> {
+  const deadline = Date.now() + 75000;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    let status: DeployResponse["deployment"];
+    let socket: Socket | undefined;
+    try {
+      socket = await connect(port);
+      socket.setTimeout(2000);
+      socket.write(requestHeader(0, ZERO_SHA256));
+      status = (await readResponse(socket)).deployment;
+    } catch {
+      // Activity recreation briefly closes the local socket.
+      continue;
+    } finally {
+      socket?.destroy();
+    }
+    if (!status?.id) continue;
+    if (status.id !== id || status.sha256 !== hash)
+      throw new ManagerError("Another deployment replaced this package");
+    if (status.status === "mounted" || status.status === "needsConfiguration")
+      return status.status;
+    if (status.status !== "installed")
+      throw new ManagerError("Project launch: " + status.status);
+  }
+  throw new ManagerError("Package installed, launch status unknown (timeout)");
 }
 
 function requestHeader(size: number, sha256: string): Buffer {
@@ -193,6 +230,9 @@ function requestHeader(size: number, sha256: string): Buffer {
 async function connect(port: number): Promise<Socket> {
   return new Promise((resolve, reject) => {
     const socket = createConnection({ host: "127.0.0.1", port });
+    socket.setTimeout(65000, () =>
+      socket.destroy(new ManagerError("Host response timed out")),
+    );
     socket.once("connect", () => resolve(socket));
     socket.once("error", reject);
   });
@@ -236,6 +276,58 @@ async function readResponse(socket: Socket): Promise<DeployResponse> {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export interface ManagementConfig {
+  siteId: string;
+  deviceId: string;
+  groupId: string;
+  deviceName: string;
+  broker: string;
+  username: string;
+  password: string;
+}
+
+export async function configureManagement(options: {
+  adbPath: string;
+  deviceSerial: string;
+  config: ManagementConfig | { enabled: false };
+}): Promise<void> {
+  const { adbPath, deviceSerial, config } = options;
+  const data = Buffer.from(JSON.stringify(config));
+  if (data.length > 16384)
+    throw new ManagerError("Management settings too large");
+  runAdb(adbPath, [
+    "-s",
+    deviceSerial,
+    "shell",
+    "am",
+    "start",
+    "-n",
+    HOST_ACTIVITY,
+  ]);
+  const port = createForward(adbPath, deviceSerial);
+  try {
+    await waitForServer(port);
+    const socket = await connect(port);
+    try {
+      const header = Buffer.alloc(8);
+      header.writeUInt32BE(0x524d5843);
+      header.writeUInt32BE(data.length, 4);
+      socket.write(Buffer.concat([header, data]));
+      const response = await readResponse(socket);
+      if (!response.ok)
+        throw new ManagerError(response.error ?? "Registration rejected");
+    } finally {
+      socket.destroy();
+    }
+  } finally {
+    runAdb(
+      adbPath,
+      ["-s", deviceSerial, "forward", "--remove", `tcp:${port}`],
+      { allowFailure: true },
+    );
+  }
 }
 
 const ZERO_SHA256 = "0".repeat(64);

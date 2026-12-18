@@ -162,6 +162,23 @@ export interface RemixProjectManifest {
   constants?: RemixConstantDefinitions;
 }
 
+/**
+ * Editor and validation type of a constant.
+ *
+ * Runtime values are always strings. The type only controls Host editor
+ * controls and value validation.
+ */
+export type RemixConstantType = "string" | "number" | "boolean" | "select";
+
+/** A selectable value of a `select` constant. */
+export interface RemixConstantOption {
+  /** Stored runtime value. Must be a non-empty string. */
+  value: string;
+
+  /** Text shown in the Host editor. Defaults to `value`. */
+  label?: string;
+}
+
 /** A string constant that may be overridden independently on each device. */
 export interface RemixConstantDefinition {
   /** Value used when the device does not have an override. */
@@ -174,6 +191,57 @@ export interface RemixConstantDefinition {
    * so `required` has no additional effect in that case.
    */
   required?: boolean;
+
+  /** Human-readable name shown in the Host editor. Defaults to the id. */
+  label?: string;
+
+  /** Help text shown in the Host editor. */
+  description?: string;
+
+  /**
+   * Value type used for editor controls and validation. Defaults to `string`.
+   *
+   * - `number`: a decimal number such as `10`, `-2.5`, or `1e3`
+   * - `boolean`: `true` or `false`
+   * - `select`: one of `options`
+   */
+  type?: RemixConstantType;
+
+  /** Placeholder shown in empty `string` and `number` editor fields. */
+  placeholder?: string;
+
+  /** Allowed values. Required for `select` and unsupported for other types. */
+  options?: Array<string | RemixConstantOption>;
+
+  /**
+   * Minimum numeric value for `number`, or minimum length for `string`.
+   */
+  min?: number;
+
+  /**
+   * Maximum numeric value for `number`, or maximum length for `string`.
+   */
+  max?: number;
+
+  /**
+   * Regular expression that the whole value must match. Only supported for
+   * `string`. Use syntax shared by JavaScript and Java regular expressions.
+   */
+  pattern?: string;
+
+  /** Editor group name used to arrange related constants together. */
+  group?: string;
+
+  /** Masks the value in the Host editor. Does not encrypt stored values. */
+  sensitive?: boolean;
+
+  /**
+   * Whether an empty string is accepted as a value. Defaults to `true`.
+   *
+   * Empty values skip type, option, range, and pattern validation unless this
+   * is `false`.
+   */
+  allowEmpty?: boolean;
 }
 
 /** Constant definitions keyed by the identifier used in templates. */
@@ -290,11 +358,7 @@ export type RemixKeyboardAdjust = "resize" | "pan" | "nothing";
  * Host-supported Android soft keyboard state modes.
  */
 export type RemixKeyboardState =
-  | "unspecified"
-  | "hidden"
-  | "alwaysHidden"
-  | "visible"
-  | "alwaysVisible";
+  "unspecified" | "hidden" | "alwaysHidden" | "visible" | "alwaysVisible";
 
 /**
  * Fixed hardware input policy requested by a project.

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,10 +11,15 @@ const TEMPLATE_VERSION_TOKEN = "__REMIXAPP_VERSION__";
 const renameFiles: Record<string, string | undefined> = {
   _gitignore: ".gitignore",
 };
+const TEMPLATES = ["vanilla", "svelte", "phone", "mqtt"] as const;
+const MERGED_PACKAGE_FIELDS = ["scripts", "dependencies", "devDependencies"] as const;
+
+type TemplateName = (typeof TEMPLATES)[number];
 
 interface CreateOptions {
   name?: string;
   version?: string;
+  template?: TemplateName;
   force: boolean;
 }
 
@@ -44,12 +50,18 @@ async function main(): Promise<void> {
       return;
     }
 
-    scaffoldProject(targetDir, name, version);
+    let template = options.template ?? "vanilla";
+    if (!options.template && process.stdin.isTTY && process.stdout.isTTY) {
+      const choice = await prompt.question(`Template (${TEMPLATES.join("/")}) [vanilla]: `);
+      template = validateTemplate(choice.trim() || "vanilla");
+    }
+    scaffoldProject(targetDir, name, version, template);
 
     const packageManager = detectPackageManager();
     installDependencies(targetDir, packageManager);
 
     console.log(`\nCreated ${name} at ${targetDir}`);
+    console.log(`  cd ${name}\n  ${packageManager} run dev`);
   } finally {
     prompt.close();
   }
@@ -78,6 +90,12 @@ function parseOptions(args: string[]): CreateOptions | "help" {
 
     if (arg === "--version" || arg === "-v") {
       options.version = readOptionValue(args, index, arg);
+      index += 1;
+      continue;
+    }
+
+    if (arg === "--template" || arg === "-t") {
+      options.template = validateTemplate(readOptionValue(args, index, arg));
       index += 1;
       continue;
     }
@@ -156,6 +174,18 @@ function validateAndNormalizeName(value: string): string {
   return name;
 }
 
+function validateTemplate(value: string): TemplateName {
+  const template = value.trim().toLowerCase();
+
+  if (!(TEMPLATES as readonly string[]).includes(template)) {
+    throw new CreateRemixAppError(
+      `Unknown template: ${value}. Expected one of: ${TEMPLATES.join(", ")}.`,
+    );
+  }
+
+  return template as TemplateName;
+}
+
 function validateVersion(value: string): string {
   const version = value.trim();
   const semverPattern =
@@ -200,43 +230,83 @@ async function confirmExistingDirectory(
   return answer === "y" || answer === "yes";
 }
 
-function scaffoldProject(targetDir: string, name: string, version: string): void {
+function scaffoldProject(
+  targetDir: string,
+  name: string,
+  version: string,
+  template: TemplateName,
+): void {
+  const templateDirs = [resolveTemplateDir("template-default")];
+
+  if (template !== "vanilla") {
+    templateDirs.push(resolveTemplateDir(`template-${template}`));
+  }
+
+  fs.mkdirSync(targetDir, { recursive: true });
+
+  for (const templateDir of templateDirs) {
+    for (const file of fs.readdirSync(templateDir)) {
+      if (file === "package.json" || file === "remix.config.ts") {
+        continue;
+      }
+
+      const targetName = renameFiles[file] ?? file;
+      copy(path.join(templateDir, file), path.join(targetDir, targetName));
+    }
+  }
+
+  const configDir = templateDirs
+    .filter((templateDir) => fs.existsSync(path.join(templateDir, "remix.config.ts")))
+    .at(-1);
+
+  if (!configDir) {
+    throw new CreateRemixAppError("Bundled template is missing remix.config.ts.");
+  }
+
+  writePackageJson(templateDirs, targetDir, name, version);
+  writeRemixConfig(configDir, targetDir, name, version);
+}
+
+function resolveTemplateDir(directoryName: string): string {
   const templateDir = path.resolve(
     fileURLToPath(import.meta.url),
     "../..",
-    "template-default",
+    directoryName,
   );
 
   if (!fs.existsSync(templateDir) || !fs.statSync(templateDir).isDirectory()) {
     throw new CreateRemixAppError(`Bundled template not found: ${templateDir}`);
   }
 
-  fs.mkdirSync(targetDir, { recursive: true });
-
-  for (const file of fs.readdirSync(templateDir)) {
-    if (file === "package.json" || file === "remix.config.ts") {
-      continue;
-    }
-
-    const targetName = renameFiles[file] ?? file;
-    copy(path.join(templateDir, file), path.join(targetDir, targetName));
-  }
-
-  writePackageJson(templateDir, targetDir, name, version);
-  writeRemixConfig(templateDir, targetDir, name, version);
+  return templateDir;
 }
 
 function writePackageJson(
-  templateDir: string,
+  templateDirs: string[],
   targetDir: string,
   name: string,
   version: string,
 ): void {
-  const templatePath = path.join(templateDir, "package.json");
-  const packageJson = JSON.parse(fs.readFileSync(templatePath, "utf8")) as {
-    name: string;
-    version: string;
-  };
+  const packageJson: Record<string, unknown> = {};
+
+  for (const templateDir of templateDirs) {
+    const templatePath = path.join(templateDir, "package.json");
+
+    if (!fs.existsSync(templatePath)) {
+      continue;
+    }
+
+    const layer = JSON.parse(fs.readFileSync(templatePath, "utf8")) as Record<
+      string,
+      unknown
+    >;
+
+    for (const [key, value] of Object.entries(layer)) {
+      packageJson[key] = (MERGED_PACKAGE_FIELDS as readonly string[]).includes(key)
+        ? mergeFields(packageJson[key], value, key !== "scripts")
+        : value;
+    }
+  }
 
   packageJson.name = name;
   packageJson.version = version;
@@ -267,10 +337,30 @@ function writeRemixConfig(
   }
 
   const config = template
+    .replace("__REMIXAPP_PROJECT_ID__", JSON.stringify(randomUUID()))
     .replaceAll(TEMPLATE_NAME_TOKEN, JSON.stringify(name))
     .replaceAll(TEMPLATE_VERSION_TOKEN, JSON.stringify(version));
 
   fs.writeFileSync(path.join(targetDir, "remix.config.ts"), config, "utf8");
+}
+
+function mergeFields(
+  base: unknown,
+  layer: unknown,
+  sort: boolean,
+): Record<string, unknown> {
+  const merged = {
+    ...(base as Record<string, unknown> | undefined),
+    ...(layer as Record<string, unknown>),
+  };
+
+  if (!sort) {
+    return merged;
+  }
+
+  return Object.fromEntries(
+    Object.entries(merged).sort(([left], [right]) => (left < right ? -1 : 1)),
+  );
 }
 
 function copy(source: string, target: string): void {
@@ -309,11 +399,14 @@ function installDependencies(
   }
 
   const args = packageManager === "yarn" ? [] : ["install"];
-  const command =
-    process.platform === "win32" ? `${packageManager}.cmd` : packageManager;
+  // Windows cannot launch .cmd shims directly. Only pass the fixed package
+  // manager allowlist and literal install verb to cmd, never project input.
+  const windows = process.platform === "win32";
+  const command = windows ? process.env.ComSpec || "cmd.exe" : packageManager;
+  const installArgs = windows ? ["/d", "/c", packageManager, ...args] : args;
 
   console.log(`Installing dependencies with ${packageManager}...`);
-  const result = spawnSync(command, args, {
+  const result = spawnSync(command, installArgs, {
     cwd: targetDir,
     stdio: "inherit",
   });
@@ -357,13 +450,14 @@ function printHelp(): void {
   console.log(`create-remixapp
 
 Usage:
-  create-remixapp [--name <name>] [--version <version>] [--force]
+  create-remixapp [--name <name>] [--version <version>] [--template <template>] [--force]
 
 Options:
-  -n, --name <name>        project name and target directory
-  -v, --version <version>  initial project version
-  -f, --force              use an existing directory without confirmation
-  -h, --help               display this help
+  -n, --name <name>          project name and target directory
+  -v, --version <version>    initial project version
+  -t, --template <template>  ${TEMPLATES.join(" | ")} (default: vanilla)
+  -f, --force                use an existing directory without confirmation
+  -h, --help                 display this help
 `);
 }
 

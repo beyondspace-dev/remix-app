@@ -37,7 +37,7 @@ export async function bindNativeProjectEvents(
   subscriptions: SubscriptionScope,
   events: EventBus,
   actions: ProjectActionClient,
-  onKey: ((event: RemixKeyEvent) => void) | undefined,
+  onKey: ((event: RemixKeyEvent) => boolean) | undefined,
 ): Promise<NativeProjectEventBindings> {
   const status = createStatusContext(subscriptions);
   const keyboard = createKeyboardContext(subscriptions);
@@ -54,7 +54,7 @@ export async function bindNativeProjectEvents(
     "device:key",
     (listener) => RemixCore.addListener("device:key", listener),
     (event) => {
-      onKey?.(event);
+      if(onKey?.(event)) return;
       events.emit("device:key", event);
     },
   );

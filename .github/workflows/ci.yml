@@ -35,3 +35,6 @@ jobs:
 
       - name: Validate release readiness
         run: node scripts/release/check.mjs
+
+      - name: Verify Windows installer
+        run: pnpm --filter @remixapp/manager-desktop installer debug

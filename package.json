@@ -8,6 +8,8 @@
   "scripts": {
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck && tsc -p scripts/tsconfig.json --noEmit",
+    "manager": "pnpm --filter @remixapp/manager-desktop build && pnpm --filter @remixapp/manager-desktop start",
+    "manager:installer": "pnpm --filter @remixapp/manager-desktop build && pnpm --filter @remixapp/manager-desktop installer debug",
     "dev:app": "pnpm --filter @remixapp/app dev",
     "dev:example": "pnpm --filter remixapp-example dev",
     "dev:cli": "pnpm --filter @remixapp/cli exec tsup --watch",
@@ -45,7 +47,7 @@
   },
   "pnpm": {
     "overrides": {
-      "brace-expansion@2": "2.1.4",
+      "brace-expansion@2": "2.1.8",
       "nanoid@3.3.17": "3.3.18",
       "postcss@8": "8.5.23"
     }

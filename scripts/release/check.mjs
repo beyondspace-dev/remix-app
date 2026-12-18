@@ -57,7 +57,15 @@ const steps = [
   pnpmStep("production dependency audit", ["audit", "--prod"]),
 
   ["release package tarballs", createReleasePacks],
+  commandStep("standalone npm templates", node, ["scripts/release/standalone.mjs"]),
 
+  pnpmStep("manager and runtime tests", [
+    "--filter",
+    "@remixapp/manager",
+    "--filter",
+    "@remixapp/runtime",
+    "test",
+  ]),
   pnpmStep("@remixapp/create tests", ["--filter", "@remixapp/create", "test"]),
 
   pnpmStep("example unpack", ["build:example:unpack"]),

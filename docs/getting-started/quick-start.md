@@ -4,20 +4,24 @@
 
 ## 사전 조건
 
-- Node.js 20 이상
+- Node.js 24 권장
 - npm, pnpm, Yarn 또는 Bun 중 하나
 
 생성기는 실행에 사용한 package manager를 감지하여 의존성을 설치합니다. 감지하지 못하면 npm을 사용합니다.
 
 ## 프로젝트 생성
 
-대화형 프롬프트로 이름과 버전을 입력합니다.
+프로젝트를 둘 폴더에서 실행하세요. 대화형 프롬프트에서 이름과 버전을 입력하세요. 템플릿을 묻는 경우 Enter를 눌러 기본 TypeScript 템플릿인 `vanilla`를 선택하세요.
 
 ```sh
 npm create @remixapp@latest
 ```
 
-자동화하거나 값을 미리 정하려면 옵션으로 전달합니다.
+Windows에서 생성기 0.4.0을 사용할 때 `spawnSync npm.cmd EINVAL`이 나타나면 생성된 프로젝트 폴더로 이동해서 `npm install`을 실행하세요. 이미 생성된 폴더는 그대로 사용하세요.
+
+생성기 0.5.0부터 `--template`으로 `vanilla`, `svelte`, `phone`, `mqtt` 중 하나를 지정할 수 있습니다. Svelte를 사용한다면 [보관함 퍼즐 실습](locker/README.md)을 따라가세요.
+
+이름과 버전을 미리 정하려면 옵션으로 전달하세요.
 
 ```sh
 npm create @remixapp@latest -- --name "Airport Room" --version 0.1.0

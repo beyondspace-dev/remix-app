@@ -1,3 +1,4 @@
+export { createProjectServices } from "./services.js";
 export { EventBus, type RuntimeEventSource } from "./events.js";
 export {
   createHostPanelContext,

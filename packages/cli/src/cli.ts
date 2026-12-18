@@ -14,6 +14,12 @@ async function main(): Promise<void> {
     return
   }
 
+  if (['devices', 'status', 'command', 'monitor', 'reset'].includes(command)) {
+    const { monitor } = await import('./monitor.js')
+    await monitor(command, args)
+    return
+  }
+
   if (command === 'dev') {
     await devProject(parseDevOptions(args))
     return
@@ -190,6 +196,10 @@ function printHelp(): void {
 
 Usage:
   remix-cli build [--cwd <path>] [--unpack]
+  remix-cli devices | status | monitor [--device <id> | --group <group>]
+  remix-cli command <type> [--project] [--args <json>] (--device <id> | --group <group>)
+  remix-cli reset (--device <id> | --group <group>)
+  Remote commands use REMIX_BROKER, REMIX_SITE, REMIX_USERNAME and REMIX_PASSWORD.
   remix-cli deploy [--cwd <path>] [--device <serial>] [--no-build] [--legacy]
   remix-cli dev [--cwd <path>] [--host [host]] [--port <port>] [--open]
 `)

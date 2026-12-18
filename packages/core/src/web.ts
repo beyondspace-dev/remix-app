@@ -20,6 +20,17 @@ import type {
 } from "./definitions.js";
 
 export class RemixCoreWeb extends WebPlugin implements RemixCorePlugin {
+  async recoveryOptions() {
+    return { watchdog: false, boot: false };
+  }
+  async adminAccess() {
+    return { granted: true };
+  }
+  async projectSlot() {
+    return { restored: false, available: false };
+  }
+  async managementUpdate(): Promise<void> {}
+  async managementComplete(): Promise<void> {}
   async setSystemUiMode(): Promise<void> {}
 
   async setSoftInputMode(): Promise<void> {}
@@ -116,7 +127,9 @@ export class RemixCoreWeb extends WebPlugin implements RemixCorePlugin {
   }
 
   async getActiveProjectConfiguration(): Promise<RemixProjectConfiguration> {
-    throw new Error("Active project configuration is only available on Android.");
+    throw new Error(
+      "Active project configuration is only available on Android.",
+    );
   }
 
   async setActiveProjectConstants(): Promise<RemixProjectConfigurationReady> {

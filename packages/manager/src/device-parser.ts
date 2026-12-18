@@ -25,7 +25,13 @@ export class AdbDeviceFrameDecoder {
   #buffer = Buffer.alloc(0);
 
   push(chunk: Uint8Array): AndroidDevice[][] {
-    this.#buffer = Buffer.concat([this.#buffer, Buffer.from(chunk)]);
+    // adb.exe expands LF to CRLF on stdout after computing the frame length.
+    // Device-list lines cannot contain CR. Strip it before reading even split frames.
+    const bytes = Buffer.from(chunk);
+    this.#buffer = Buffer.concat([
+      this.#buffer,
+      bytes.includes(13) ? bytes.filter((byte) => byte !== 13) : bytes,
+    ]);
     const snapshots: AndroidDevice[][] = [];
 
     while (this.#buffer.length >= 4) {
