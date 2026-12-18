@@ -138,7 +138,7 @@ pnpm release:check
 - production dependency audit
 - 공개 package tarball 생성과 개수
 - 임시 npm 레지스트리에서 네 템플릿을 각각 생성한 뒤 타입 검사와 패키지 빌드 검증
-- `@remixapp/manager`와 `@remixapp/runtime` 테스트
+- `@remixapp/manager`, `@remixapp/runtime`, `@remixapp/cli` 테스트
 - `@remixapp/create` 테스트
 - unpack된 example의 manifest
 - Capacitor Android sync

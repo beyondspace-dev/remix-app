@@ -59,11 +59,13 @@ const steps = [
   ["release package tarballs", createReleasePacks],
   commandStep("standalone npm templates", node, ["scripts/release/standalone.mjs"]),
 
-  pnpmStep("manager and runtime tests", [
+  pnpmStep("manager, runtime and CLI tests", [
     "--filter",
     "@remixapp/manager",
     "--filter",
     "@remixapp/runtime",
+    "--filter",
+    "@remixapp/cli",
     "test",
   ]),
   pnpmStep("@remixapp/create tests", ["--filter", "@remixapp/create", "test"]),
