@@ -177,7 +177,7 @@ class RemixDevHost implements RemixDevHostController {
         (_path, error) => console.warn(error),
       );
       const frame = await bounded(
-        createProjectFrame(this.root, this.options.frameUrl),
+        createProjectFrame(this.root, this.options.frameUrl, context),
         10000,
         "Frame load",
       );

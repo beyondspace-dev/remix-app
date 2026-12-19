@@ -6,30 +6,12 @@
 
 ## 화면에서 Host 기능 사용하기
 
-Host는 프로젝트를 열 때 `src/index.ts`의 `mount`에 `context`를 전달합니다. 이 객체를 Svelte 화면에도 넘기면 화면에서 운영자의 명령을 받을 수 있습니다.
+`src/App.svelte`의 첫 줄에서 불러온 `context`로 운영자의 명령을 받을 수 있습니다. 프로젝트의 어느 파일에서든 같은 방법으로 불러옵니다.
 
-1. `src/index.ts`를 여세요.
-2. `props` 안의 `version: context.project.version,` 다음 줄에 `context,`를 추가하세요. 수정한 부분은 아래와 같습니다.
-
-```ts
-props: {
-	name: context.project.name,
-	version: context.project.version,
-	context,
-},
-```
-
-3. `src/App.svelte`의 `<script lang="ts">` 바로 아래에서 `let { name, version }`으로 시작하는 한 줄을 아래 코드로 교체하세요.
+`src/App.svelte`의 `<script lang="ts">` 바로 아래에 다음 줄을 추가하세요.
 
 ```ts
 import { onMount } from "svelte";
-import type { RemixAppContext } from "@remixapp/sdk";
-
-let { name, version, context }: {
-	name: string;
-	version: string;
-	context: RemixAppContext;
-} = $props();
 ```
 
 ## 힌트 명령 등록하기

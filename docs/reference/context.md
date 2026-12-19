@@ -1,14 +1,20 @@
 # RemixAppContext
 
-`RemixAppContext`는 프로젝트가 Host와 Android 기기 기능을 사용하는 공개 진입점입니다. Host가 프로젝트의 `mount(container, context)`에 전달합니다.
+`RemixAppContext`는 프로젝트가 Host와 Android 기기 기능을 사용하는 공개 진입점입니다. 필요한 파일에서 바로 import합니다.
 
 ```ts
-import type { RemixAppMount } from "@remixapp/sdk";
+import { context } from "@remixapp/sdk/context";
 
-export const mount: RemixAppMount = async (container, context) => {
+export async function wakeUp() {
   await context.device.screen.wake();
-};
+}
 ```
+
+module 최상위에서도 쓸 수 있습니다. 회차마다 새 iframe에서 module을 다시 불러오므로 reset 뒤에는 새 context를 받고, 이전 회차의 context가 남지 않습니다.
+
+Host는 같은 객체를 `mount(container, context)`의 두 번째 인자로도 전달합니다. 둘 중 편한 쪽을 사용하세요.
+
+`@remixapp/sdk/context`는 Host가 실행한 프로젝트 안에서만 동작합니다. `remix.config.ts`, Worker, Node.js 테스트에서 import하면 오류가 발생합니다. 이런 곳과 함께 쓰는 코드는 context를 인자로 받으세요.
 
 프로젝트에서는 Capacitor plugin이나 `@remixapp/core`를 직접 사용하지 않고 이 context만 사용합니다.
 

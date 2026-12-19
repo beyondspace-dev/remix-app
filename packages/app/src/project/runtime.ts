@@ -177,6 +177,7 @@ export class RemixProjectRuntime {
         createProjectFrame(
           this.container,
           new URL("project-frame.html", document.baseURI).href,
+          context,
         ),
         10000,
         "Frame load",

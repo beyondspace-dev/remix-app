@@ -5,6 +5,8 @@
 ## 정의와 이동
 
 ```ts
+import { context } from "@remixapp/sdk/context";
+
 const story = context.flow("story", {
   standby: { label: "대기" },
   ranOut: {
@@ -20,7 +22,7 @@ const story = context.flow("story", {
 story.go("ranOut");
 ```
 
-첫 번째 상태에서 시작합니다. 다른 상태에서 시작하려면 세 번째 인자에 `{ initial: "charging" }`을 전달합니다. `enter`는 선택이며 그 상태에 들어갈 때마다 실행됩니다. 시작 상태의 `enter`는 flow를 정의한 코드가 끝난 직후 실행됩니다.
+첫 번째 상태에서 시작합니다. 다른 상태에서 시작하려면 세 번째 인자에 `{ initial: "charging" }`을 전달합니다. `enter`는 선택이며 그 상태에 들어갈 때마다 실행됩니다. 시작 상태의 `enter`는 프로젝트의 `mount()`가 끝나 화면이 준비된 뒤 실행됩니다. 그 뒤에 정의한 flow는 정의한 코드가 끝난 직후 실행됩니다.
 
 | 멤버 | 설명 |
 | --- | --- |
@@ -145,25 +147,18 @@ context.events.on("mqtt:message", ({ topic, payload }) => {
 
 ```ts
 // src/flows.ts
-import type { RemixAppContext } from "@remixapp/sdk";
+import { context } from "@remixapp/sdk/context";
 import { reactive } from "@remixapp/sdk/svelte";
 
-export function createFlows(context: RemixAppContext) {
-  return {
-    story: reactive(
-      context.flow("story", { standby: {}, ranOut: {}, charging: {} }),
-    ),
-  };
-}
-
-export type Flows = ReturnType<typeof createFlows>;
+export const story = reactive(
+  context.flow("story", { standby: {}, ranOut: {}, charging: {} }),
+);
 ```
 
 ```svelte
 <script lang="ts">
-  import type { Flows } from "./flows";
+  import { story } from "./flows";
 
-  let { story }: Flows = $props();
   const isOff = $derived(story.current === "ranOut");
 </script>
 
@@ -173,7 +168,7 @@ export type Flows = ReturnType<typeof createFlows>;
 <button onclick={() => story.next()}>다음</button>
 ```
 
-flow는 component가 아니라 `mount()`에서 한 번 만들어 전달하세요. 같은 이름으로 다시 정의하면 이전 flow를 끝내고 처음 상태부터 시작합니다.
+flow는 component 안이 아니라 이처럼 별도 module에서 한 번만 정의하세요. 같은 이름으로 다시 정의하면 이전 flow를 끝내고 처음 상태부터 시작합니다.
 
 감싸지 않은 flow도 Svelte store 규칙을 따르므로 `$story`나 `fromStore(story)`로 읽을 수 있습니다.
 

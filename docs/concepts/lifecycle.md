@@ -54,7 +54,7 @@ Android Host의 project runtime은 다음 순서로 시작합니다.
 5. project별 subscription scope와 event bus를 만듭니다.
 6. native status, lifecycle, MQTT와 action bridge를 연결합니다.
 7. manifest의 project policy를 적용합니다.
-8. project 전용 iframe 문서를 새로 만듭니다.
+8. project 전용 iframe 문서를 새로 만들고 `@remixapp/sdk/context`가 읽을 context를 연결합니다.
 9. iframe의 `<head>`에 `src/style.css`를 load합니다.
 10. cache-buster가 붙은 `src/index.js`를 iframe 안에서 dynamic import합니다.
 11. `mount(container, context)`를 await합니다.

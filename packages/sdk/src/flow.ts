@@ -67,8 +67,9 @@ export interface RemixFlow<State extends string = string> {
 }
 
 /**
- * Defines a flow. Its initial state is entered right after the code that
- * defines it. Defining the same name again replaces the earlier flow.
+ * Defines a flow. Its initial state is entered once the project is mounted, or
+ * right after the code that defines the flow when that is later. Defining the
+ * same name again replaces the earlier flow.
  */
 export type RemixFlowFactory = <State extends string>(
   name: string,

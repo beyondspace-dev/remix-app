@@ -80,7 +80,7 @@ export const mount: RemixAppMount = (container, context) => {
 };
 ```
 
-기기 기능은 전달받은 `context`를 사용합니다. 프로젝트에서 Capacitor plugin이나 `@remixapp/core`를 직접 import하지 마세요.
+기기 기능은 전달받은 `context`를 사용합니다. 다른 파일에서는 `import { context } from "@remixapp/sdk/context"`로 같은 객체를 불러옵니다. 프로젝트에서 Capacitor plugin이나 `@remixapp/core`를 직접 import하지 마세요.
 
 ## 상태 읽기와 변화 구독
 

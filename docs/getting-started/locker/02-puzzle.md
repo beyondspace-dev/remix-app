@@ -10,7 +10,9 @@
 
 ```svelte
 <script lang="ts">
-	let { name, version }: { name: string; version: string } = $props();
+	import { context } from "@remixapp/sdk/context";
+
+	const { name, version } = context.project;
 	let digits = $state("");
 	let solved = $state(false);
 	let message = $state("세 자리 번호를 입력하세요.");

@@ -1,3 +1,5 @@
+import { REMIX_CONTEXT_KEY, type RemixAppContext } from "@remixapp/sdk";
+
 const LOADER_KEY = "__remixLoadModule";
 
 export interface ProjectFrame {
@@ -14,12 +16,14 @@ export interface ProjectFrame {
 /**
  * Creates the document and JavaScript realm owned by one project mount.
  *
- * Modules passed to `load` are evaluated inside the frame. Disposing the frame
+ * Modules passed to `load` are evaluated inside the frame, where
+ * `@remixapp/sdk/context` finds the given context. Disposing the frame
  * discards their globals, timers, listeners, and browser resources together.
  */
 export async function createProjectFrame(
   host: HTMLElement,
   url: string,
+  context: RemixAppContext,
 ): Promise<ProjectFrame> {
   const element = document.createElement("iframe");
   element.title = "remixApp project";
@@ -53,6 +57,8 @@ export async function createProjectFrame(
   const load = realm[LOADER_KEY] as ProjectFrame["load"];
   delete realm[LOADER_KEY];
   loader.remove();
+
+  Object.defineProperty(frameWindow, REMIX_CONTEXT_KEY, { value: context });
 
   const container = frameDocument.createElement("div");
   container.setAttribute("data-remix-project-mount", "");

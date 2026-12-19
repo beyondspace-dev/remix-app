@@ -33,6 +33,8 @@ export interface FlowOperator {
 interface FlowEntry {
   flow: RemixFlow;
   operator: boolean;
+  /** Enters the initial state unless the project already moved on. */
+  start(): void;
   view(): FlowView;
   close(): void;
 }
@@ -212,15 +214,14 @@ function createFlow(
     },
   };
 
-  queueMicrotask(() => {
-    if (closed || scope) return;
-    scope = new SubscriptionScope();
-    void enter(scope);
-  });
-
   return {
     flow,
     operator: options.operator ?? true,
+    start() {
+      if (closed || scope) return;
+      scope = new SubscriptionScope();
+      void enter(scope);
+    },
     view: () => ({
       name,
       label: options.label ?? name,
@@ -263,6 +264,13 @@ export function withFlows(
   const createContext = (scope: SubscriptionScope) =>
     createScopeContext(scope, context, brightness, vibration);
   let registered = false;
+  let mounted = false;
+
+  source.events.on("project:lifecycle", ({ state }) => {
+    if (mounted || state !== "mounted") return;
+    mounted = true;
+    for (const entry of [...entries.values()]) entry.start();
+  });
 
   function move(name: string, state: string): void {
     const entry = entries.get(name);
@@ -310,6 +318,7 @@ export function withFlows(
     entries.set(name, entry);
     if (entry.operator) registerCommand();
     if (entry.operator || previous?.operator) publish();
+    if (mounted) queueMicrotask(entry.start);
     return entry.flow;
   }
 

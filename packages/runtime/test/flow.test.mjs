@@ -11,7 +11,7 @@ import {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-function setup() {
+function setup({ mounted = true } = {}) {
   const calls = [];
   const holds = [];
   const commands = new Map();
@@ -82,6 +82,7 @@ function setup() {
     subscriptions,
     (operator) => updates.push(operator),
   );
+  if (mounted) events.emit("project:lifecycle", { state: "mounted" });
   return {
     calls,
     commands,
@@ -121,6 +122,33 @@ test("a flow enters one state at a time and skips the ones in between", async ()
   assert.equal(flow.has("c"), true);
   assert.equal(flow.has("toString"), false);
   assert.throws(() => flow.go("nope"), /has no state "nope"/);
+});
+
+test("flows defined before the project is mounted wait for it", async () => {
+  const { context, events } = setup({ mounted: false });
+  const entered = [];
+  const states = (name) => ({
+    a: { enter: () => void entered.push(`${name}:a`) },
+    b: { enter: () => void entered.push(`${name}:b`) },
+  });
+  context.flow("waiting", states("waiting"));
+  context.flow("moved", states("moved")).go("b");
+  await settle();
+  assert.deepEqual(entered, ["moved:b"]);
+  events.emit("project:lifecycle", { state: "mounted" });
+  assert.deepEqual(entered, ["moved:b", "waiting:a"]);
+  events.emit("project:lifecycle", { state: "mounted" });
+  assert.equal(entered.length, 2);
+});
+
+test("the context module needs a Host", async () => {
+  const { REMIX_CONTEXT_KEY } = await import("@remixapp/sdk");
+  await assert.rejects(import("@remixapp/sdk/context?outside"), /Host/);
+  const { context } = setup();
+  globalThis[REMIX_CONTEXT_KEY] = context;
+  const module = await import("@remixapp/sdk/context");
+  assert.equal(module.context, context);
+  delete globalThis[REMIX_CONTEXT_KEY];
 });
 
 test("a move made while defining the project replaces the initial entry", async () => {

@@ -1,5 +1,7 @@
 <script lang="ts">
-  let { name, version }: { name: string; version: string } = $props();
+  import { context } from "@remixapp/sdk/context";
+
+  const { name, version } = context.project;
   let count = $state(0);
 </script>
 
