@@ -36,6 +36,27 @@ interface Toast {
 const LOG_LIMIT = 3000;
 const UNASSIGNED = "미지정";
 
+type ThemePrefs = {
+  assignments: Record<string, { source: string; name: string }>;
+  focus: string;
+  folded: string[];
+};
+function loadThemes(key: string): ThemePrefs {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (
+      data?.assignments &&
+      typeof data.assignments === "object" &&
+      typeof data.focus === "string" &&
+      Array.isArray(data.folded)
+    )
+      return data;
+  } catch {
+    /* Storage can be disabled. */
+  }
+  return { assignments: {}, focus: "", folded: [] };
+}
+
 class ManagerStore {
   snapshot = $state.raw<Snapshot>({
     now: Date.now(),
@@ -57,7 +78,39 @@ class ManagerStore {
       (device) => device.deviceId === this.selectedId,
     ) ?? null,
   );
-  groups = $derived(buildGroups(this.snapshot.devices));
+  themeKey = $derived(
+    "manager.themes.v1:" +
+      JSON.stringify([this.settings?.broker.url, this.snapshot.siteId]),
+  );
+  themes = $derived(loadThemes(this.themeKey));
+  themeName(device: DeviceView) {
+    const source = str(device.device.groupId) ?? "";
+    const choice = this.themes.assignments[device.deviceId];
+    return choice?.source === source &&
+      typeof choice.name === "string" &&
+      choice.name.trim()
+      ? choice.name
+      : source || UNASSIGNED;
+  }
+  groups = $derived(
+    buildGroups(this.snapshot.devices, (device) => this.themeName(device)),
+  );
+  focus = $derived(
+    this.groups.some((g) => g.groupId === this.themes.focus)
+      ? this.themes.focus
+      : "",
+  );
+  saveThemes(change: Partial<ThemePrefs>) {
+    const next = { ...this.themes, ...change };
+    try {
+      localStorage.setItem(this.themeKey, JSON.stringify(next));
+    } catch {
+      this.toast("bad", "이 PC에 테마 설정을 저장하지 못했습니다.");
+      return false;
+    }
+    this.themes = next;
+    return true;
+  }
   connected = $derived(this.snapshot.broker.state === "connected");
   #toastSeq = 0;
 
@@ -133,12 +186,11 @@ class ManagerStore {
   }
 
   groupTarget(group: GroupView): CommandTarget {
-    return group.assigned
-      ? { kind: "group", groupId: group.groupId }
-      : {
-          kind: "devices",
-          deviceIds: group.devices.map((device) => device.deviceId),
-        };
+    // A local theme can span or split registered MQTT groups.
+    return {
+      kind: "devices",
+      deviceIds: group.devices.map((device) => device.deviceId),
+    };
   }
 
   latest(deviceId: string, type: string): CommandRecord | undefined {
@@ -160,10 +212,13 @@ export function deviceName(device: DeviceView): string {
   return str(device.device.deviceName) ?? device.deviceId;
 }
 
-function buildGroups(devices: DeviceView[]): GroupView[] {
+function buildGroups(
+  devices: DeviceView[],
+  themeName: (device: DeviceView) => string,
+): GroupView[] {
   const map = new Map<string, GroupView>();
   for (const device of devices) {
-    const groupId = str(device.device.groupId) ?? UNASSIGNED;
+    const groupId = themeName(device);
     let group = map.get(groupId);
     if (!group) {
       group = {

@@ -21,6 +21,7 @@ const api: ManagerApi = {
   sendCommand: (request) => invoke(INVOKE_CHANNELS.sendCommand, request),
   exportReport: () => invoke(INVOKE_CHANNELS.exportReport),
   openPlatformTools: () => invoke(INVOKE_CHANNELS.openPlatformTools),
+  hostReleases: () => invoke(INVOKE_CHANNELS.hostReleases),
   pickAdb: () => invoke(INVOKE_CHANNELS.pickAdb),
   getAdbStatus: () => invoke(INVOKE_CHANNELS.getAdbStatus),
   inspectAdbDevice: (serial) =>

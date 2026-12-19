@@ -31,7 +31,7 @@
       title: "현장 운영",
       items: [
         ["dashboard", "기기 현황", PanelsTopLeft],
-        ["groups", "그룹 · 세션", Layers],
+        ["groups", "테마 · 세션", Layers],
         ["commands", "명령 전송", Send],
       ],
     },
@@ -57,7 +57,8 @@
   function count(id: View) {
     if (id === "dashboard") return store.snapshot.devices.length;
     if (id === "groups") return store.groups.filter((g) => g.assigned).length;
-    if (id === "adb") return store.adb.devices.length;
+    if (id === "adb" && store.adb.devices.length)
+      return store.adb.devices.length;
   }
   async function connect() {
     try {
@@ -149,17 +150,17 @@
 
 <style>
   .shell {
-    --rail: clamp(184px, 16vw, 236px);
+    --rail: clamp(162px, 17vw, 202px);
     display: grid;
     grid-template-columns: var(--rail) minmax(0, 1fr);
-    grid-template-rows: 60px minmax(0, 1fr);
+    grid-template-rows: 54px minmax(0, 1fr);
     height: 100dvh;
   }
   .mast {
     grid-column: 1/-1;
     display: flex;
     align-items: center;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--line);
     padding-right: 32px;
   }
   .brand,
@@ -191,7 +192,7 @@
     color: var(--sub);
   }
   aside {
-    border-right: 1px solid var(--rule);
+    border-right: 1px solid var(--line);
     display: flex;
     flex-direction: column;
     overflow: auto;
@@ -212,7 +213,7 @@
     width: 100%;
     background: none;
     border: 0;
-    min-height: 42px;
+    min-height: 38px;
     gap: 12px;
     font-size: 15px;
     font-weight: 510;
@@ -231,7 +232,7 @@
   footer {
     margin-top: auto;
     border-top: 1px solid var(--line);
-    padding: 20px;
+    padding: 15px;
     display: grid;
     gap: 14px;
     overflow-wrap: anywhere;
@@ -240,6 +241,24 @@
     min-width: 0;
     overflow: auto;
     padding: 28px 32px;
+  }
+  @media (max-height: 650px) {
+    nav {
+      padding: 9px;
+    }
+    nav section + section {
+      margin-top: 10px;
+    }
+    nav h2 {
+      margin-bottom: 3px;
+    }
+    .nav-item {
+      min-height: 34px;
+    }
+    footer {
+      padding: 10px;
+      gap: 6px;
+    }
   }
   .toasts {
     position: fixed;
@@ -260,7 +279,7 @@
   }
   @media (max-height: 760px) {
     nav {
-      padding-block: 18px;
+      padding-block: 15px;
     }
     nav section + section {
       margin-top: 16px;

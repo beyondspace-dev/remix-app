@@ -183,7 +183,8 @@
 
   const deviceFields = $derived([
     ["기기 이름", str(device.device.deviceName)],
-    ["그룹", str(device.device.groupId)],
+    ["테마", store.themeName(device)],
+    ["등록 그룹 ID", str(device.device.groupId)],
     [
       "배터리",
       `${percent(device.device.battery)}${charging ? " (충전 중)" : ""}`,
@@ -292,8 +293,14 @@
         aria-labelledby="{prefix}-tab-control"
         hidden={tab !== "control"}
       >
-        <section class="sec">
-          <h2>개요</h2>
+        <details class="sec overview">
+          <summary
+            >기기 정보 · {device.readiness === "ready"
+              ? currentSession || "세션 대기"
+              : "마지막 수신 상태"} · 배터리 {percent(
+              device.device.battery,
+            )}</summary
+          >
           <dl class="glance">
             <div>
               <dt>연결</dt>
@@ -357,7 +364,7 @@
               {/if}
             </div>
           </dl>
-        </section>
+        </details>
 
         <section class="sec">
           <h2>세션</h2>
@@ -854,6 +861,13 @@
     justify-content: space-between;
     gap: 10px;
     margin-bottom: 10px;
+  }
+  .overview summary {
+    color: var(--sub);
+    overflow-wrap: anywhere;
+  }
+  .overview[open] summary {
+    margin-bottom: 12px;
   }
   .glance {
     margin: 0;

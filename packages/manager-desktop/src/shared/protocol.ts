@@ -83,7 +83,14 @@ export interface ManagerEvents {
   "adb-job": AdbJobEvent;
 }
 
+export interface HostRelease {
+  version: string;
+  url: string;
+  checksum: string;
+}
+
 export interface ManagerApi {
+  hostReleases(): Promise<HostRelease[]>;
   getLogs(): Promise<LogEntry[]>;
   getSettings(): Promise<PublicSettings>;
   saveSettings(input: SettingsInput): Promise<PublicSettings>;
@@ -118,6 +125,7 @@ export const INVOKE_CHANNELS = {
   sendCommand: "command:send",
   exportReport: "report:export",
   openPlatformTools: "adb:download",
+  hostReleases: "host:releases",
   pickAdb: "adb:pick",
   getAdbStatus: "adb:status",
   inspectAdbDevice: "adb:inspect",

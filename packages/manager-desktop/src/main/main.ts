@@ -143,10 +143,10 @@ app.on("before-quit", () => {
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 1100,
-    minHeight: 680,
+    width: 1056,
+    height: 744,
+    minWidth: 860,
+    minHeight: 600,
     show: false,
     title: "RemixApp 매니저",
     icon: iconPath,
@@ -201,6 +201,7 @@ function handle(
   ipcMain.handle(channel, (event, ...args) => {
     if (!isTrusted(event)) throw new Error("신뢰할 수 없는 요청입니다.");
     const privileged: string[] = [
+      INVOKE_CHANNELS.hostReleases,
       INVOKE_CHANNELS.pickAdb,
       INVOKE_CHANNELS.openPlatformTools,
       INVOKE_CHANNELS.inspectAdbDevice,
@@ -292,8 +293,61 @@ function registerIpc(): void {
   });
   handle(INVOKE_CHANNELS.exportReport, () => operation(exportReport));
   handle(INVOKE_CHANNELS.openPlatformTools, () =>
-    shell.openExternal("https://developer.android.com/tools/releases/platform-tools#downloads"),
+    shell.openExternal(
+      "https://developer.android.com/tools/releases/platform-tools#downloads",
+    ),
   );
+  handle(INVOKE_CHANNELS.hostReleases, async () => {
+    const response = await fetch(
+      "https://api.github.com/repos/beyondspace-dev/remix-app/releases?per_page=50",
+      {
+        signal: AbortSignal.timeout(12000),
+        headers: { "User-Agent": "remixApp-Manager" },
+      },
+    );
+    if (!response.ok) throw Error(`GitHub 응답 오류 (${response.status})`);
+    const releases: unknown = await response.json();
+    if (!Array.isArray(releases))
+      throw Error("릴리스 응답을 읽을 수 없습니다.");
+    return releases.flatMap((release: unknown) => {
+      if (
+        !isRecord(release) ||
+        release.draft ||
+        release.prerelease ||
+        typeof release.tag_name !== "string" ||
+        !/^v\d+\.\d+\.\d+$/.test(release.tag_name) ||
+        !Array.isArray(release.assets)
+      )
+        return [];
+      const version = release.tag_name.slice(1);
+      const name = `remixapp-host-${version}.apk`;
+      const asset = release.assets.find(
+        (file: unknown) => isRecord(file) && file.name === name,
+      );
+      if (
+        !isRecord(asset) ||
+        typeof asset.digest !== "string" ||
+        !/^sha256:[0-9a-f]{64}$/.test(asset.digest) ||
+        !release.assets.some(
+          (file: unknown) =>
+            isRecord(file) &&
+            file.name === `remixapp-device-owner-${version}.json`,
+        )
+      )
+        return [];
+      const url = `https://github.com/beyondspace-dev/remix-app/releases/download/v${version}/${name}`;
+      if (asset.browser_download_url !== url) return [];
+      return [
+        {
+          version,
+          url,
+          checksum: Buffer.from(asset.digest.slice(7), "hex").toString(
+            "base64url",
+          ),
+        },
+      ];
+    });
+  });
   handle(INVOKE_CHANNELS.pickAdb, async () => {
     const file = await pickFile("Android Platform-Tools · adb.exe", ["exe"]);
     if (!file) return undefined;
@@ -316,7 +370,11 @@ function registerIpc(): void {
         const { response } = await dialog.showMessageBox(mainWindow!, {
           type: "question",
           message: `${target}에 설치할 Host를 선택하세요.`,
-          buttons: [`포함된 Host ${app.getVersion()} 설치`, "다른 APK 선택", "취소"],
+          buttons: [
+            `포함된 Host ${app.getVersion()} 설치`,
+            "다른 APK 선택",
+            "취소",
+          ],
           defaultId: 0,
           cancelId: 2,
         });

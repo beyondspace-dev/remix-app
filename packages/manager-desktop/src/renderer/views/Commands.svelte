@@ -30,11 +30,10 @@
   const assignedGroups = $derived(
     store.groups.filter((group) => group.assigned),
   );
+  const theme = $derived(assignedGroups.find((g) => g.groupId === groupId));
   const targetDevices = $derived(
     mode === "group"
-      ? store.snapshot.devices.filter(
-          (device) => device.device.groupId === groupId,
-        )
+      ? (theme?.devices ?? [])
       : store.snapshot.devices.filter((device) =>
           picked.includes(device.deviceId),
         ),
@@ -63,8 +62,8 @@
   );
   const target = $derived<CommandTarget | undefined>(
     mode === "group"
-      ? groupId
-        ? { kind: "group", groupId }
+      ? theme
+        ? store.groupTarget(theme)
         : undefined
       : picked.length
         ? { kind: "devices", deviceIds: [...picked] }
@@ -124,7 +123,7 @@
         <h2>대상 선택</h2>
         <div class="row">
           <label class="check"
-            ><input type="radio" bind:group={mode} value="group" /> 그룹</label
+            ><input type="radio" bind:group={mode} value="group" /> 테마</label
           >
           <label class="check"
             ><input type="radio" bind:group={mode} value="devices" /> 기기 선택</label
@@ -132,8 +131,8 @@
         </div>
       </header>
       {#if mode === "group"}
-        <select aria-label="대상 그룹" bind:value={groupId}>
-          <option value="">그룹을 선택하세요</option>
+        <select aria-label="대상 테마" bind:value={groupId}>
+          <option value="">테마를 선택하세요</option>
           {#each assignedGroups as group (group.groupId)}<option
               value={group.groupId}
               >{group.groupId} ({group.ready}/{group.devices.length})</option
@@ -166,7 +165,7 @@
         {:else}
           <p class="sub small">
             {mode === "group" && !groupId
-              ? "그룹을 선택하면 소속 기기가 표시됩니다."
+              ? "테마를 선택하면 소속 기기가 표시됩니다."
               : "대상 기기가 없습니다."}
           </p>
         {/each}

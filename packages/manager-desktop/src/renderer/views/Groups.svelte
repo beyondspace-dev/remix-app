@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ThemePicker from "../components/ThemePicker.svelte";
   import Badge from "../components/Badge.svelte";
   import { READINESS, sessionId, type Tone } from "../lib/format";
   import { deviceName, store, type GroupView } from "../lib/store.svelte";
@@ -52,7 +53,7 @@
   const defaults = new Map<string, string>();
 
   function nextSession(group: GroupView): string {
-    const typed = sessionInputs[group.groupId];
+    const typed = sessionInputs["theme:" + group.groupId];
     if (typed !== undefined) return typed;
     let fallback = defaults.get(group.groupId);
     if (!fallback) {
@@ -71,26 +72,27 @@
     if (confirmText && !confirm(confirmText)) return;
     void store.send(store.groupTarget(group), type, args);
     if (type === "session.start")
-      sessionInputs[group.groupId] = sessionId(group.groupId);
+      sessionInputs["theme:" + group.groupId] = sessionId(group.groupId);
   }
 </script>
 
 <div class="stack">
   <header class="row">
-    <h1>그룹 · 세션</h1>
+    <h1>테마 · 세션</h1>
+    <span class="spacer"></span><ThemePicker />
   </header>
 
   {#if store.groups.length === 0}
-    <div class="panel empty">표시할 그룹이 없습니다.</div>
+    <div class="panel empty">표시할 테마가 없습니다.</div>
   {/if}
 
-  {#each store.groups as group (group.groupId)}
+  {#each store.groups.filter((g) => !store.focus || g.groupId === store.focus) as group (group.groupId)}
     {@const state = readiness(group)}
     <section class="panel group">
       <header>
         <div class="row">
           <h2>{group.groupId}</h2>
-          {#if !group.assigned}<span class="chip">그룹 미지정 기기</span>{/if}
+          {#if !group.assigned}<span class="chip">테마 미지정 기기</span>{/if}
           <Badge tone={state.tone} label={state.label} />
         </div>
         <div class="row sub small">
@@ -135,12 +137,12 @@
             class="mono session"
             value={nextSession(group)}
             oninput={(e) =>
-              (sessionInputs[group.groupId] = e.currentTarget.value)}
+              (sessionInputs["theme:" + group.groupId] = e.currentTarget.value)}
           />
           <button
             class="small ghost"
             onclick={() =>
-              (sessionInputs[group.groupId] = sessionId(
+              (sessionInputs["theme:" + group.groupId] = sessionId(
                 group.assigned ? group.groupId : "session",
               ))}>새 ID</button
           >
@@ -163,7 +165,7 @@
                 group,
                 "project.reset",
                 {},
-                `${group.groupId} 그룹의 프로젝트를 초기화할까요?`,
+                `${group.groupId} 테마의 프로젝트를 초기화할까요?`,
               )}>초기화</button
           >
           <span class="spacer"></span>
