@@ -17,6 +17,7 @@ export interface RemixDevHostController {
 }
 
 export type DeviceState = {
+  screenOn: boolean;
   keepScreenOn: boolean;
   screenHold: boolean;
   autoBrightness: boolean;

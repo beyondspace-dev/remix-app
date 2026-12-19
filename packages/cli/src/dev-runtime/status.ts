@@ -38,7 +38,8 @@ export function createStatusContext(
       () => ({...simulated.network}),
     ),
     screen: createMemoryStatusChannel<RemixScreenStatus>(subscriptions, () => ({
-      interactive: document.visibilityState === "visible",
+      interactive:
+        deviceState.screenOn && document.visibilityState === "visible",
       keepOn: deviceState.keepScreenOn || deviceState.screenHold,
       autoBrightness: deviceState.autoBrightness,
       brightness: deviceState.brightness,

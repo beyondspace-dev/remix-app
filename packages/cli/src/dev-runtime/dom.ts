@@ -24,10 +24,10 @@ const DEV_HTML = `
           </div>
         </section>
         <section>
-          <h2>앱 상태</h2>
-          <div class="buttons">
-            <button type="button" data-remix-lifecycle="paused">일시정지</button>
-            <button type="button" data-remix-lifecycle="resumed">재개</button>
+          <h2>화면</h2>
+          <div class="toggle" role="group" aria-label="화면">
+            <button type="button" data-screen-power="on">켬</button>
+            <button type="button" data-screen-power="off">끔</button>
           </div>
         </section>
         <section>

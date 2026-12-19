@@ -33,10 +33,10 @@ import { clearDevHostPanel, createDevHost, renderRunState } from "./dom.js";
 import {
   installDevControls,
   installKeyboardBridge,
-  installLifecycleBridge,
   type DevWindowBridge,
 } from "./input.js";
 import { installDevLog, type DevLog } from "./log.js";
+import { installScreen, type DevScreen } from "./screen.js";
 import {
   createKeyboardContext,
   createStatusContext,
@@ -64,6 +64,8 @@ class RemixDevHost implements RemixDevHostController {
   private readonly viewport: ProjectViewport;
   private readonly view: DeviceView;
   private readonly log: DevLog;
+  private readonly screen: DevScreen;
+  private emitScreenStatus: () => void = () => undefined;
   private events: EventBus;
   private frame: ProjectFrame | undefined;
   private frameBridges: DevWindowBridge[] = [];
@@ -90,6 +92,7 @@ class RemixDevHost implements RemixDevHostController {
       options.manifest.screen?.designWidth,
     );
     this.deviceState = {
+      screenOn: true,
       keepScreenOn: options.manifest.screen?.keepOn ?? false,
       screenHold: false,
       autoBrightness: options.manifest.screen?.autoBrightness ?? false,
@@ -100,6 +103,11 @@ class RemixDevHost implements RemixDevHostController {
       captureBack: options.manifest.input?.captureBack ?? true,
     };
     this.events = new EventBus(this.projectSubscriptions);
+    this.screen = installScreen({
+      deviceState: this.deviceState,
+      emitLifecycle: (event) => this.events.emit("project:lifecycle", event),
+      emitStatus: () => this.emitScreenStatus(),
+    });
   }
 
   start(): void {
@@ -109,16 +117,13 @@ class RemixDevHost implements RemixDevHostController {
         deviceState: this.deviceState,
         emitKey: (event) => this.emitKey(event),
       }),
-      installLifecycleBridge({
-        emitLifecycle: (event) => this.events.emit("project:lifecycle", event),
-      }),
+      this.screen.attach,
     ];
     window.addEventListener("message", this.onProjectUpdated);
     document.addEventListener("visibilitychange", this.onVisibilityChange);
     this.restart();
     installDevControls({
       emitKey: (event) => this.emitKey(event),
-      emitLifecycle: (event) => this.events.emit("project:lifecycle", event),
       resetProject: () => this.restart(),
     });
     installTouchMode(() => this.restart());
@@ -295,6 +300,7 @@ class RemixDevHost implements RemixDevHostController {
     const statusContext = createStatusContext(subscriptions, this.deviceState);
     const keyboardContext = createKeyboardContext(subscriptions, this.viewport);
     const emitKeyboard = () => keyboardContext.emit();
+    this.emitScreenStatus = () => statusContext.screen.emit();
     const hostPanel = createHostPanelContext({
       statusRoot: document.querySelector<HTMLElement>(
         "[data-remix-project-panel-status]",
@@ -317,6 +323,7 @@ class RemixDevHost implements RemixDevHostController {
       events,
       subscriptions,
       statusContext,
+      this.screen,
       this.log,
       invoke,
     );
@@ -355,6 +362,7 @@ class RemixDevHost implements RemixDevHostController {
             subscriptions.lifecycle.signal,
             async (enabled) => {
               this.deviceState.screenHold = enabled;
+              if (enabled) this.screen.setOn(true);
               await this.updateWakeLock();
               statusContext.screen.emit();
             },
@@ -453,6 +461,7 @@ class RemixDevHost implements RemixDevHostController {
 
     switch (action.type) {
       case "device.screen.wake":
+        this.screen.setOn(true);
         await this.requestWakeLock();
         statusContext.screen.emit();
         return;
@@ -555,6 +564,7 @@ class RemixDevHost implements RemixDevHostController {
   }
 
   private emitKey(event: RemixKeyEvent): void {
+    if (!this.deviceState.screenOn) return;
     this.events.emit("device:key", event);
   }
 

@@ -224,7 +224,7 @@ reset은 현재 base URL을 보관한 뒤 완전한 `stop()`과 `start()`를 실
 
 `remix-cli dev`에서 entry module이 HMR로 갱신되면 browser 개발 Host도 기존 project를 stop하고 새 iframe에서 mount합니다. iframe 격리, context 차단과 자동 정리는 Android runtime과 같은 코드와 순서를 사용합니다. CSS만 바뀌면 reset 없이 적용됩니다.
 
-browser dev의 pause/resume, native policy와 MQTT는 simulation 또는 unsupported 동작이므로 Android lifecycle 최종 검증을 대체하지 않습니다.
+browser dev의 [화면 끄고 켜기](../reference/cli.md#화면-끄고-켜기), native policy와 MQTT는 simulation 또는 unsupported 동작이므로 Android lifecycle 최종 검증을 대체하지 않습니다.
 
 ## 관련 문서
 
