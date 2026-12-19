@@ -71,6 +71,7 @@ export function guardProjectContext<Context extends RemixFlowScope>(
           late("device.screen.keepAwake");
           return () => undefined;
         },
+        getPixelRatio: screen.getPixelRatio,
         wake: call("device.screen.wake", screen.wake),
         setKeepOn: call("device.screen.setKeepOn", screen.setKeepOn),
         setAutoBrightness: call(

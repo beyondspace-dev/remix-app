@@ -130,6 +130,16 @@ function validateRemixConfig(value: unknown, cwd: string): RemixConfig {
       fail('remix config field "screen.autoBrightness" must be a boolean');
     }
 
+    const { designWidth } = runtimeValue.screen;
+    if (
+      designWidth !== undefined &&
+      (typeof designWidth !== "number" ||
+        !Number.isFinite(designWidth) ||
+        designWidth <= 0)
+    ) {
+      fail('remix config field "screen.designWidth" must be a positive number');
+    }
+
     if (runtimeValue.screen.keyboard !== undefined) {
       if (!isRecord(runtimeValue.screen.keyboard)) {
         fail('remix config field "screen.keyboard" must be an object');

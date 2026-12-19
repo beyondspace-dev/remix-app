@@ -7,6 +7,7 @@ import {
   createProjectFrame,
   createProjectServices,
   guardProjectContext,
+  ProjectViewport,
   withFlows,
   type ProjectFrame,
 } from "@remixapp/runtime";
@@ -134,11 +135,16 @@ export class RemixProjectRuntime {
     let frame: ProjectFrame | undefined;
 
     try {
+      const viewport = new ProjectViewport(
+        this.container,
+        manifest.screen?.designWidth,
+      );
       const nativeEvents = await bindNativeProjectEvents(
         subscriptions,
         events,
         actions,
         this.options.onKey,
+        viewport,
       );
       const api = createProjectServices(
         configuration.projectId,
@@ -162,6 +168,7 @@ export class RemixProjectRuntime {
         events,
         nativeEvents,
         actions,
+        viewport,
       });
       const context = guardProjectContext(
         withFlows(projectContext, subscriptions, (operator) => {
@@ -178,6 +185,7 @@ export class RemixProjectRuntime {
           this.container,
           new URL("project-frame.html", document.baseURI).href,
           context,
+          viewport,
         ),
         10000,
         "Frame load",

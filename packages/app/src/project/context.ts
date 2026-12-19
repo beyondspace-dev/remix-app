@@ -1,4 +1,4 @@
-import type { EventBus } from "@remixapp/runtime";
+import type { EventBus, ProjectViewport } from "@remixapp/runtime";
 import type {
   RemixConstantsContext,
   RemixFlowScope,
@@ -23,6 +23,7 @@ export interface ProjectContextOptions {
   nativeEvents: NativeProjectEventBindings;
   actions: ProjectActionClient;
   constants: RemixConstantsContext;
+  viewport: ProjectViewport;
 }
 
 export function createProjectContext(
@@ -47,6 +48,7 @@ export function createProjectContext(
       options.lifecycle.signal,
       options.nativeEvents.status,
       options.nativeEvents.keyboard,
+      options.viewport,
     ),
     events: options.events,
     mqtt: options.nativeEvents.mqtt,

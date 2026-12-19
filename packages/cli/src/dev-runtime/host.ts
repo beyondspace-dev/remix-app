@@ -22,6 +22,7 @@ import {
   createScreenHold,
   clearAudioCache,
   guardProjectContext,
+  ProjectViewport,
   withFlows,
   type ProjectFrame,
 } from "@remixapp/runtime";
@@ -57,6 +58,7 @@ class RemixDevHost implements RemixDevHostController {
   private readonly dev: ReturnType<typeof resolveDevManifest>;
   private readonly deviceState: DeviceState;
   private readonly root: HTMLElement;
+  private readonly viewport: ProjectViewport;
   private readonly status: HTMLParagraphElement | null;
   private events: EventBus;
   private frame: ProjectFrame | undefined;
@@ -77,6 +79,10 @@ class RemixDevHost implements RemixDevHostController {
       document.querySelector("[data-dev-constants]")!,
     );
     options.manifest = this.dev.manifest;
+    this.viewport = new ProjectViewport(
+      this.root,
+      options.manifest.screen?.designWidth,
+    );
     this.deviceState = {
       keepScreenOn: options.manifest.screen?.keepOn ?? false,
       screenHold: false,
@@ -177,7 +183,12 @@ class RemixDevHost implements RemixDevHostController {
         (_path, error) => console.warn(error),
       );
       const frame = await bounded(
-        createProjectFrame(this.root, this.options.frameUrl, context),
+        createProjectFrame(
+          this.root,
+          this.options.frameUrl,
+          context,
+          this.viewport,
+        ),
         10000,
         "Frame load",
       );
@@ -278,7 +289,10 @@ class RemixDevHost implements RemixDevHostController {
     subscriptions: SubscriptionScope,
   ): RemixFlowScope {
     const statusContext = createStatusContext(subscriptions, this.deviceState);
-    const keyboardContext = createKeyboardContext(subscriptions);
+    const keyboardContext = createKeyboardContext(
+      subscriptions,
+      this.viewport,
+    );
     const emitKeyboard = () => keyboardContext.emit();
     const hostPanel = createHostPanelContext({
       statusRoot: document.querySelector<HTMLElement>(
@@ -332,6 +346,7 @@ class RemixDevHost implements RemixDevHostController {
       },
       device: {
         screen: {
+          getPixelRatio: this.viewport.getPixelRatio,
           wake: async () => {
             await invoke("device.screen.wake");
           },

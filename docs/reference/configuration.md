@@ -66,6 +66,7 @@ export default defineConfig({
 | `immersive`      | `boolean`                | immersive mode를 요청합니다.                                                                                         |
 | `hideSystemBars` | `boolean`                | Android system bar 숨김을 요청합니다.                                                                                |
 | `orientation`    | `RemixScreenOrientation` | 프로젝트 실행 중 화면 방향 정책입니다.                                                                               |
+| `designWidth`    | `number`                 | 프로젝트를 디자인한 화면 너비입니다. 아래 [screen.designWidth](#screendesignwidth)를 참고하세요.                     |
 | `timeout`        | `number`                 | 화면 꺼짐 시간 요청값이며 단위는 ms입니다. 기기 정책에 따라 Host가 보정하거나 무시할 수 있습니다.                    |
 | `keyboard`       | `object`                 | soft keyboard의 layout 및 초기 표시 상태입니다.                                                                      |
 
@@ -75,6 +76,27 @@ export default defineConfig({
 portrait | landscape | reversePortrait | reverseLandscape
 sensor | fullSensor | locked | unspecified
 ```
+
+### screen.designWidth
+
+Figma 같은 디자인 도구의 프레임 너비를 적으면 디자인의 수치를 CSS `px`에 그대로 쓸 수 있습니다.
+
+```ts
+screen: {
+  designWidth: 360,
+}
+```
+
+Host는 어떤 기기에서든 프로젝트를 이 너비로 배치하고 화면에 맞게 확대하거나 축소합니다. `innerWidth`, `100vw`, media query도 이 너비를 따릅니다. 지정하지 않으면 기기의 CSS 너비를 그대로 사용하므로, 같은 `px` 값이 기기마다 화면에서 차지하는 비율이 다릅니다.
+
+- 높이는 기기의 화면 비율에 따라 달라집니다. 세로 배치는 `100vh`나 flex로 늘어날 수 있게 만드세요.
+- 화면을 회전하면 회전한 뒤의 너비가 `designWidth`가 됩니다. `orientation`을 고정해 사용하는 것을 권장합니다.
+- `clientX`, `getBoundingClientRect()`, `offsetWidth`는 모두 `designWidth` 기준이라 서로 맞습니다.
+- `movementX`, `screenX`, `screen.width`는 확대하기 전 기기 기준입니다. 드래그 거리는 `clientX`의 차이로 계산하세요.
+- `devicePixelRatio`에는 확대 배율이 들어 있지 않습니다. canvas 크기는 [`context.device.screen.getPixelRatio()`](context.md#devicescreen)로 계산하세요.
+- [Native events](native-events.md) 규칙이 받는 keyboard `height`는 확대하기 전 값입니다. `context`로 읽는 값은 `designWidth` 기준입니다.
+
+Host는 Android의 글자 크기 설정을 프로젝트에 적용하지 않습니다. 글자 크기는 항상 CSS에 적은 값을 따릅니다.
 
 ### screen.keyboard
 

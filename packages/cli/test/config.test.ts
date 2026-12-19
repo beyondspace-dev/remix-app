@@ -47,6 +47,16 @@ test("loads a minimal config", async () => {
   assert.equal(configFile, path.join(directory, "remix.config.js"));
 });
 
+test("checks the design width", async () => {
+  const { config } = await loadRemixConfig(
+    await project({ ...base, screen: { designWidth: 360 } }),
+  );
+  assert.equal(config.screen?.designWidth, 360);
+  for (const designWidth of [0, -360, "360"]) {
+    await rejects({ ...base, screen: { designWidth } }, /screen\.designWidth/);
+  }
+});
+
 test("reports a missing config file", async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "remix-config-"));
   directories.push(directory);

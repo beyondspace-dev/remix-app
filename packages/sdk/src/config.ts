@@ -289,6 +289,16 @@ export interface RemixScreenPolicy {
   orientation?: RemixScreenOrientation;
 
   /**
+   * Width in CSS pixels that the project is designed for, such as the width of
+   * its design frame.
+   *
+   * The project is laid out at exactly this width on every device and scaled to
+   * fill the screen. Its height follows the aspect ratio of the device. Without
+   * this value the project uses the CSS width of the device.
+   */
+  designWidth?: number;
+
+  /**
    * Soft keyboard behavior requested while the project is active.
    *
    * The Host applies both `adjust` and `state` natively. `adjust` defaults to

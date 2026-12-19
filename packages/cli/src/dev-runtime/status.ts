@@ -6,6 +6,7 @@ import type {
 } from "@remixapp/sdk";
 import {
   createMemoryStatusChannel,
+  type ProjectViewport,
   type RuntimeWritableStatus,
   type SubscriptionScope,
 } from "@remixapp/runtime";
@@ -49,16 +50,14 @@ export function createStatusContext(
 
 export function createKeyboardContext(
   subscriptions: SubscriptionScope,
+  viewport: ProjectViewport,
 ): DevKeyboardContext {
   return createMemoryStatusChannel<RemixKeyboardStatus>(subscriptions, () => {
-    const viewport = window.visualViewport;
-    const height = viewport
-      ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+    const visible = window.visualViewport;
+    const height = visible
+      ? Math.max(0, window.innerHeight - visible.height - visible.offsetTop)
       : 0;
 
-    return {
-      visible: height > 0,
-      height: Math.round(height),
-    };
+    return viewport.toProjectKeyboard({ visible: height > 0, height });
   });
 }

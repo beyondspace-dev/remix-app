@@ -230,6 +230,7 @@ class RemixCorePlugin : Plugin() {
     override fun load() {
         implementation = RemixCore(activity)
         implementation.installKeyboardInsets(bridge.webView)
+        bridge.webView.settings.textZoom = 100
         runCatching { if(ProjectSlots.recover(context)) RemixDeployServer.markDeployment("rolledBack") }.onFailure { Log.e(TAG,"Recovery failed",it) }
         vibration = RemixVibrationController(context)
         nativeActions = RemixNativeActionRegistry(

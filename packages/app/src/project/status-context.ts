@@ -1,5 +1,9 @@
 import { RemixCore } from "@remixapp/core";
-import { LazyStatusChannel, type SubscriptionScope } from "@remixapp/runtime";
+import {
+  LazyStatusChannel,
+  type ProjectViewport,
+  type SubscriptionScope,
+} from "@remixapp/runtime";
 import type {
   RemixBatteryStatus,
   RemixKeyboardStatus,
@@ -54,15 +58,17 @@ export function createStatusContext(
 
 export function createKeyboardContext(
   subscriptions: SubscriptionScope,
+  viewport: ProjectViewport,
 ): LazyStatusChannel<RemixKeyboardStatus> {
   return new LazyStatusChannel<RemixKeyboardStatus>(subscriptions, {
-    get: () => RemixCore.getKeyboardStatus(),
+    get: async () =>
+      viewport.toProjectKeyboard(await RemixCore.getKeyboardStatus()),
     start: () => RemixCore.startKeyboardStatusUpdates(),
     stop: () => RemixCore.stopKeyboardStatusUpdates(),
     listen: (listener) =>
-      listenNative(
+      listenNative<RemixKeyboardStatus>(
         (target) => RemixCore.addListener("device:status:keyboard", target),
-        listener,
+        (status) => listener(viewport.toProjectKeyboard(status)),
       ),
   });
 }

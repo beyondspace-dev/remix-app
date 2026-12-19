@@ -94,6 +94,14 @@ export interface RemixScreenContext {
   keepAwake(): () => void;
 
   /**
+   * Returns the number of physical pixels per CSS pixel of the project.
+   *
+   * Use this instead of `devicePixelRatio` to size a canvas, because
+   * `devicePixelRatio` does not include the scaling by `screen.designWidth`.
+   */
+  getPixelRatio(): number;
+
+  /**
    * Enables or disables screen keep-on behavior at runtime.
    */
   setKeepOn(enabled: boolean): Promise<void>;

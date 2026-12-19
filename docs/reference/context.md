@@ -163,6 +163,7 @@ await context.audio.preload("audio/button.wav", { unload: "never" });
 | --- | --- |
 | `wake()` | 화면을 깨우거나 interactive 상태로 전환하도록 요청합니다. |
 | `keepAwake()` | 반환된 함수를 호출할 때까지 화면을 켜 둡니다. 전원 버튼으로 꺼도 다시 켭니다. |
+| `getPixelRatio()` | 프로젝트의 CSS 1px이 차지하는 실제 픽셀 수를 반환합니다. |
 | `setKeepOn(enabled)` | runtime의 화면 켜짐 유지 상태를 바꿉니다. |
 | `setAutoBrightness(enabled)` | Android 자동 밝기를 켜거나 끕니다. |
 | `setBrightness(value)` | 앱 화면 밝기를 `0`부터 `1` 사이 값으로 설정합니다. |
@@ -175,6 +176,15 @@ Host와 기기 정책은 입력값을 보정하거나 지원하지 않는 요청
 await context.device.screen.setAutoBrightness(false);
 await context.device.screen.setBrightness(0.35);
 await context.device.screen.setOrientation("landscape");
+```
+
+canvas를 선명하게 그리려면 `devicePixelRatio` 대신 `getPixelRatio()`를 사용하세요. [`screen.designWidth`](configuration.md#screendesignwidth)로 확대한 배율까지 들어 있습니다.
+
+```ts
+const ratio = context.device.screen.getPixelRatio();
+canvas.width = Math.round(canvas.clientWidth * ratio);
+canvas.height = Math.round(canvas.clientHeight * ratio);
+canvas.getContext("2d")?.scale(ratio, ratio);
 ```
 
 ## 기기 상태

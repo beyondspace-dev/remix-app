@@ -1,5 +1,7 @@
 import { REMIX_CONTEXT_KEY, type RemixAppContext } from "@remixapp/sdk";
 
+import type { ProjectViewport } from "./viewport.js";
+
 const LOADER_KEY = "__remixLoadModule";
 
 export interface ProjectFrame {
@@ -24,11 +26,13 @@ export async function createProjectFrame(
   host: HTMLElement,
   url: string,
   context: RemixAppContext,
+  viewport: ProjectViewport,
 ): Promise<ProjectFrame> {
   const element = document.createElement("iframe");
   element.title = "remixApp project";
   element.style.cssText = "display:block;width:100%;height:100%;border:0";
   element.src = url;
+  const release = viewport.fit(element);
 
   await new Promise<void>((resolve) => {
     element.addEventListener("load", () => resolve(), { once: true });
@@ -38,6 +42,7 @@ export async function createProjectFrame(
   const frameWindow = element.contentWindow;
   const frameDocument = element.contentDocument;
   if (!frameWindow || !frameDocument) {
+    release();
     element.remove();
     throw new Error("Project frame is not accessible");
   }
@@ -71,6 +76,9 @@ export async function createProjectFrame(
     navigated,
     load,
     focus: () => element.focus(),
-    dispose: () => element.remove(),
+    dispose() {
+      release();
+      element.remove();
+    },
   };
 }

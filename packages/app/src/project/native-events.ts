@@ -7,6 +7,7 @@ import {
 import {
   type EventBus,
   type LazyStatusChannel,
+  type ProjectViewport,
   type SubscriptionScope,
 } from "@remixapp/runtime";
 import type {
@@ -39,9 +40,10 @@ export async function bindNativeProjectEvents(
   events: EventBus,
   actions: ProjectActionClient,
   onKey: ((event: RemixKeyEvent) => boolean) | undefined,
+  viewport: ProjectViewport,
 ): Promise<NativeProjectEventBindings> {
   const status = createStatusContext(subscriptions);
-  const keyboard = createKeyboardContext(subscriptions);
+  const keyboard = createKeyboardContext(subscriptions, viewport);
 
   events.bindSource("device:status:battery", status.battery);
   events.bindSource("device:status:network", status.network);
