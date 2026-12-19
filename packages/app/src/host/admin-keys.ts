@@ -1,12 +1,6 @@
 import type { RemixKeyEvent } from "@remixapp/sdk";
 import type { HostUi } from "./host-ui";
 
-export interface AdminKeyHandlerOptions {
-  isAdminVisible(): boolean;
-  showAdminPage(): void;
-  showProjectPage(): void;
-}
-
 export function createAdminKeyHandler(
   ui: HostUi,
 ): (event: RemixKeyEvent) => void {
