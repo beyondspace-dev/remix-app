@@ -649,6 +649,7 @@ class RemixCore(private val activity: Activity) {
         setKeepScreenOn(false)
         setScreenTimeout(null)
         setSystemUiMode(immersive = false, hideSystemBars = false, blockSystemBars = false)
+        if (Build.VERSION.SDK_INT >= 31) systemBarBlocker?.detach()
     }
 
     private fun allowOwnLockTaskPackage() {
@@ -675,7 +676,7 @@ class RemixCore(private val activity: Activity) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                 activity.setShowWhenLocked(enabled)
                 activity.setTurnScreenOn(enabled)
-                if (enabled) {
+                if (enabled && keyguardManager.isKeyguardLocked) {
                     keyguardManager.requestDismissKeyguard(activity, null)
                 }
             }

@@ -6,6 +6,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsAnimationControlListener
 import android.view.WindowInsetsAnimationController
+import android.view.WindowInsetsController
 import android.webkit.WebView
 import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
@@ -28,15 +29,22 @@ internal class SystemBarBlocker(
     private var claiming = false
     private var hiding = false
 
-    init {
-        activity.window.insetsController?.addOnControllableInsetsChangedListener { controller, _ ->
-            val keyboardVisible = container.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
-            if (!keyboardVisible && !claiming && !hiding && isActive()) {
-                claiming = true
-                controller.show(bars)
-                container.postDelayed({ claiming = false }, CLAIM_TIMEOUT_MS)
-            }
+    private val listener = WindowInsetsController.OnControllableInsetsChangedListener { controller, _ ->
+        val keyboardVisible = container.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+        if (!keyboardVisible && !claiming && !hiding && isActive()) {
+            claiming = true
+            controller.show(bars)
+            container.postDelayed({ claiming = false }, CLAIM_TIMEOUT_MS)
         }
+    }
+
+    init {
+        activity.window.insetsController?.addOnControllableInsetsChangedListener(listener)
+    }
+
+    /** A recreated Activity keeps the same window, so the listener has to be removed explicitly. */
+    fun detach() {
+        activity.window.insetsController?.removeOnControllableInsetsChangedListener(listener)
     }
 
     /** Returns whether the visible bars are being hidden, so that the project never sees their insets. */
