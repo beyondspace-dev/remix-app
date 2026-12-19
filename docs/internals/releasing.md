@@ -118,7 +118,9 @@ gh auth login
 
 Android SDK 위치는 `ANDROID_HOME`, `ANDROID_SDK_ROOT` 또는 `packages/app/android/local.properties`로 확인할 수 있어야 합니다. `release`는 격리 worktree에서 Android build를 실행할 때 현재 checkout의 `local.properties`를 복사합니다.
 
-GitHub Release workflow에는 npm 배포 권한이 있는 `NPM_TOKEN` repository secret이 필요합니다. workflow는 Windows에서 Changesets가 사용할 home directory를 별도로 설정합니다.
+GitHub Release workflow는 npm token 대신 [Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)으로 배포합니다. npm에 올리는 package마다 **Settings → Trusted Publisher**에 GitHub Actions, `beyondspace-dev`, `remix-app`, `release.yml`을 등록하고 **Allowed actions**에서 `npm publish`를 허용해야 합니다. 등록한 뒤 2일 안에 첫 배포가 성공하지 않으면 등록이 만료됩니다. `release.yml`의 이름을 바꾸거나 새 공개 package를 추가하면 다시 등록하세요.
+
+workflow는 Windows에서 Changesets가 사용할 home directory를 별도로 설정합니다.
 
 ## 로컬 검증
 
