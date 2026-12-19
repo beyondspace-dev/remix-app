@@ -113,7 +113,10 @@ export function guardProjectContext<Context extends RemixFlowScope>(
         trigger: call("device.vibration.trigger", vibration.trigger),
         stop: call("device.vibration.stop", vibration.stop),
       },
-      camera: { attach: call("device.camera.attach", camera.attach) },
+      camera: {
+        list: call("device.camera.list", camera.list),
+        attach: call("device.camera.attach", camera.attach),
+      },
     },
     events: {
       on(type, listener) {

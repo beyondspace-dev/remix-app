@@ -51,6 +51,13 @@ export interface RemixMediaVolume {
   volume: number;
 }
 
+export interface RemixCoreCamera {
+  id: string;
+  facing?: "front" | "back";
+  autoFocus: boolean;
+  label: string;
+}
+
 export interface RemixKioskResult {
   active: boolean;
   permitted: boolean;
@@ -215,6 +222,7 @@ export interface RemixCorePlugin {
   startKeyboardStatusUpdates(): Promise<void>;
   stopKeyboardStatusUpdates(): Promise<void>;
   getMediaVolume(): Promise<RemixMediaVolume>;
+  getCameras(): Promise<{ cameras: RemixCoreCamera[] }>;
   executeAction(options: {
     type: string;
     args?: Record<string, unknown>;

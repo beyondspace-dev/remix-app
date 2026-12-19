@@ -260,7 +260,20 @@ const camera = await context.device.camera.attach(video, { facing: "back" });
 camera.stop();
 ```
 
-`attach(video, options?)`는 카메라 화면을 `<video>`에 연결하고 재생을 시작하면 resolve됩니다. 카메라를 열 수 없으면 reject됩니다. `facing`은 `"back"`(기본값) 또는 `"front"`이며, `width`와 `height`로 원하는 해상도를 요청합니다.
+`attach(video, options?)`는 카메라 화면을 `<video>`에 연결하고 재생을 시작하면 resolve됩니다. 카메라를 열 수 없으면 reject됩니다. `width`와 `height`로 원하는 해상도를 요청합니다.
+
+`facing`은 `"back"`(기본값) 또는 `"front"`입니다. 같은 방향에 렌즈가 여러 개면 Host가 자동 초점이 되는 주 카메라를 고릅니다.
+
+특정 렌즈가 필요하면 `list()`로 확인한 번호를 `id`로 지정합니다.
+
+```ts
+const cameras = await context.device.camera.list();
+// [{ id: "0", facing: "back", autoFocus: true, label: "Camera 0 (back)" }, ...]
+
+await context.device.camera.attach(video, { id: "2" });
+```
+
+번호는 기종마다 다릅니다. 여러 기종에서 쓴다면 번호를 [Constants](constants.md)에 두고 기기별로 설정하세요. 개발 서버의 브라우저는 렌즈 정보를 알 수 없어 `facing`과 `autoFocus`를 생략하고, `id`도 기기와 다른 값을 반환합니다.
 
 ## events
 

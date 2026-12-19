@@ -9,6 +9,7 @@ import type {
   RemixInstallProjectPackageResult,
   RemixKeyboardStatus,
   RemixLaunchProjectInstall,
+  RemixCoreCamera,
   RemixMediaVolume,
   RemixCoreMqttStatus,
   RemixCoreMqttStatuses,
@@ -96,6 +97,10 @@ export class RemixCoreWeb extends WebPlugin implements RemixCorePlugin {
   async startKeyboardStatusUpdates(): Promise<void> {}
 
   async stopKeyboardStatusUpdates(): Promise<void> {}
+
+  async getCameras(): Promise<{ cameras: RemixCoreCamera[] }> {
+    return { cameras: [] };
+  }
 
   async getMediaVolume(): Promise<RemixMediaVolume> {
     return { volume: 1 };

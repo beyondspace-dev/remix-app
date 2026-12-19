@@ -269,6 +269,7 @@ await context.device.camera.attach(video, { facing: "back" });
 
 Host가 카메라를 다음과 같이 관리합니다.
 
+- 같은 방향에 렌즈가 여러 개면 초점을 맞출 수 없는 초광각 대신 자동 초점이 되는 주 카메라를 엽니다. 다른 렌즈를 쓰려면 [`list()`와 `id`](../reference/context.md#devicecamera)를 사용합니다.
 - 화면이 꺼지면 카메라를 놓고, 다시 켜지면 같은 `<video>`에 자동으로 연결합니다.
 - 다른 앱이 카메라를 가져가는 등 연결이 끊기면 다시 시도합니다.
 - `<video>`가 문서에서 제거되거나 project가 종료되면 카메라를 끕니다. 먼저 끄려면 반환된 객체의 `stop()`을 호출합니다.

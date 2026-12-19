@@ -176,7 +176,7 @@ export class BrokerService extends EventEmitter<{
       sessionId: stringOrNull(device.runtime.sessionId),
       sessionRevision: device.runtime.sessionRevision ?? 0,
       runtimeId: stringOrNull(device.runtime.runtimeId),
-      issuedAt,
+      issuedAt: issuedAt + (device.clockOffset ?? 0),
       expiresIn: COMMAND_EXPIRES_IN_MS,
       args: request.args,
     };
@@ -394,6 +394,8 @@ export class BrokerService extends EventEmitter<{
         if (retained || !isRecord(data)) return;
         device.lastHeartbeatAt = now;
         device.heartbeatBootId = stringOrUndefined(data.bootId);
+        device.clockOffset =
+          typeof data.time === "number" ? data.time - now : undefined;
         break;
       case "state/device":
         device.device = isRecord(data) ? data : {};

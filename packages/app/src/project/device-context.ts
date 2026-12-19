@@ -58,6 +58,9 @@ export function createDeviceContext(
         }),
       stop: () => actions.invoke("device.vibration.stop"),
     },
-    camera: createCameraContext(signal),
+    camera: createCameraContext(
+      signal,
+      async () => (await RemixCore.getCameras()).cameras,
+    ),
   };
 }

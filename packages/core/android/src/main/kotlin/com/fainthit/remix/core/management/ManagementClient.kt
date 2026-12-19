@@ -24,6 +24,7 @@ internal class ManagementClient(
     @Volatile private var ready = false
     private val client = MqttAsyncClient(config.endpoint, "remix-${config.siteId}-${config.deviceId}", MemoryPersistence())
     private var boot = ""
+    private fun heartbeat() = JSONObject().put("bootId", boot).put("time", System.currentTimeMillis()).toString().toByteArray()
     private fun presence(online: Boolean) = JSONObject().put("bootId", boot).put("online", online).toString().toByteArray()
 
     fun start() {
@@ -59,7 +60,7 @@ internal class ManagementClient(
                     client.publish(base + "presence", presence(true), 1, true)
                     main.post { if (active) onReady() }
                 }
-                runCatching { client.publish(base + "heartbeat", presence(true), 0, false) }
+                runCatching { client.publish(base + "heartbeat", heartbeat(), 0, false) }
                     .onFailure { Log.w("Management", "Heartbeat publish failed") }
             } catch (e: Exception) {
                 ready = false

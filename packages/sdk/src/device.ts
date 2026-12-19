@@ -46,8 +46,14 @@ export interface RemixDeviceContext {
 }
 
 export interface RemixCameraOptions {
-  /** Preferred camera. Defaults to `back`. */
+  /**
+   * Preferred camera. Defaults to `back`. When the device has several cameras
+   * on that side, the Host picks the main one that can focus by itself.
+   */
   facing?: "front" | "back";
+
+  /** Opens this camera from `list()` instead. `facing` is ignored. */
+  id?: string;
 
   /** Preferred video width in pixels. */
   width?: number;
@@ -56,12 +62,29 @@ export interface RemixCameraOptions {
   height?: number;
 }
 
+/** A camera that can be opened with `attach()`. */
+export interface RemixCameraInfo {
+  /** Camera number on Android. Numbers differ between device models. */
+  id: string;
+
+  /** Undefined when the browser does not report it. */
+  facing?: "front" | "back";
+
+  /** Whether the lens can focus. Undefined when the browser does not report it. */
+  autoFocus?: boolean;
+
+  label: string;
+}
+
 export interface RemixCamera {
   /** Turns the camera off and clears the video element. */
   stop(): void;
 }
 
 export interface RemixCameraContext {
+  /** Returns every camera of this device. */
+  list(): Promise<RemixCameraInfo[]>;
+
   /**
    * Shows the camera in a video element and resolves once it plays.
    *

@@ -16,6 +16,7 @@ import android.os.Build
 import android.util.Base64
 import android.util.Log
 import android.view.KeyEvent
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import androidx.activity.result.ActivityResult
 import com.fainthit.remix.core.mqtt.RemixMqttMessage
@@ -33,6 +34,7 @@ import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.WebViewListener
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import androidx.core.view.ViewCompat
@@ -179,10 +181,27 @@ class RemixCorePlugin : Plugin() {
                now-lastRecovery>300000 && operatorSettings.getBoolean("watchdog",false)){
                 lastRecovery=now
                 ManagementRuntime.log("Unresponsive WebView: restarting Activity")
-                activity.recreate()
+                restartWebView()
                 return
             }
             watchdogHandler.postDelayed(this,10000)
+        }
+    }
+
+    /** A recreated Activity reuses the renderer process, so a blocked one has to be killed first. */
+    private fun restartWebView() {
+        val renderer = if (Build.VERSION.SDK_INT >= 29) bridge.webView.webViewRenderProcess else null
+        if (renderer?.terminate() != true) activity.recreate()
+    }
+
+    private val rendererListener = object : WebViewListener() {
+        override fun onRenderProcessGone(webView: WebView, detail: RenderProcessGoneDetail): Boolean {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastRendererLoss < 30000) return false
+            lastRendererLoss = now
+            ManagementRuntime.log("WebView renderer stopped: restarting Activity")
+            activity.recreate()
+            return true
         }
     }
     private val operatorSettings get()=context.getSharedPreferences("remix-operator-settings", Context.MODE_PRIVATE)
@@ -269,6 +288,7 @@ class RemixCorePlugin : Plugin() {
         reloadNativeEventConfig()
         activePlugin = this
         watchdogHandler.post(watchdog)
+        watchdogHandler.post { bridge.addWebViewListener(rendererListener) }
         ManagementRuntime.attach(management)
         exitAppScheduled = false
         RemixMqttRuntime.addListener(mqttListener)
@@ -479,6 +499,20 @@ class RemixCorePlugin : Plugin() {
         call.resolve(JSObject().apply {
             put("volume", volume.volume)
         })
+    }
+
+    @PluginMethod
+    fun getCameras(call: PluginCall) {
+        val cameras = JSArray()
+        implementation.getCameras().forEach { camera ->
+            cameras.put(JSObject().apply {
+                put("id", camera.id)
+                camera.facing?.let { put("facing", it) }
+                put("autoFocus", camera.autoFocus)
+                put("label", camera.label)
+            })
+        }
+        call.resolve(JSObject().apply { put("cameras", cameras) })
     }
 
     @PluginMethod
@@ -1011,6 +1045,7 @@ class RemixCorePlugin : Plugin() {
     companion object {
         // ADB polling must survive activity.recreate(). Do not hold an old Activity here.
         private var lastRecovery = -300001L
+        private var lastRendererLoss = -30001L
         private var server: RemixDeployServer? = null
 
         @Synchronized

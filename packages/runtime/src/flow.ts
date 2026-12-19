@@ -118,7 +118,7 @@ function createScopeContext(
           setBrightness: (value) => brightness.request(scope, value),
         },
         vibration: vibration.create(scope),
-        camera: createCameraContext(signal),
+        camera: createCameraContext(signal, device.camera.list),
       },
     },
     signal,

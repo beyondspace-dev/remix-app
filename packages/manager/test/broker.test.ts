@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import net from "node:net";
 import { commandTopic } from "../src/protocol.js";
 import { BrokerService } from "../src/broker.js";
 import {
@@ -61,4 +63,68 @@ test("admin operations require a separate MQTT grant and project names cannot ch
     assert.equal(commandTopic("project", type), "project");
   }
   assert.equal(commandTopic("host", "session.start"), "host");
+});
+
+test("commands are stamped with the clock of the device", async (t) => {
+  const require = createRequire(import.meta.url);
+  const packets = createRequire(require.resolve("mqtt"))("mqtt-packet");
+  const commands: { issuedAt: number; expiresIn: number }[] = [];
+  const server = net.createServer((socket) => {
+    const send = (packet: object) => socket.write(packets.generate(packet));
+    const state = (sub: string, data: object) =>
+      send({
+        cmd: "publish",
+        topic: `remixapp/v1/site/devices/phone/${sub}`,
+        payload: JSON.stringify(data),
+        qos: 0,
+        retain: false,
+      });
+    const parser = packets.parser();
+    parser.on("packet", (packet: any) => {
+      if (packet.cmd === "connect") send({ cmd: "connack", returnCode: 0 });
+      if (packet.cmd === "subscribe") {
+        const granted = packet.subscriptions.map(() => 1);
+        send({ cmd: "suback", messageId: packet.messageId, granted });
+        state("presence", { online: true, bootId: "boot" });
+        state("heartbeat", { bootId: "boot", time: Date.now() + 60_000 });
+      }
+      if (packet.cmd === "publish") {
+        commands.push(JSON.parse(packet.payload.toString()));
+        send({ cmd: "puback", messageId: packet.messageId });
+      }
+    });
+    socket.on("data", (data) => parser.parse(data));
+    socket.on("error", () => undefined);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const service = new BrokerService();
+  t.after(() => {
+    service.disconnect();
+    server.close();
+  });
+  const until = async (done: () => boolean) => {
+    for (let i = 0; i < 200 && !done(); i += 1)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.ok(done());
+  };
+
+  service.connect({
+    url: `mqtt://127.0.0.1:${(server.address() as net.AddressInfo).port}`,
+    siteId: "site",
+    username: "",
+    clientId: "test",
+    heartbeatStaleMs: 15_000,
+  });
+  await until(() => service.snapshot().devices[0]?.readiness === "ready");
+  service.send({
+    target: { kind: "devices", deviceIds: ["phone"] },
+    channel: "host",
+    type: "device.identify",
+    args: {},
+  });
+  await until(() => commands.length === 1);
+
+  const age = Date.now() + 60_000 - commands[0].issuedAt;
+  assert.ok(Math.abs(age) < 1000, `age ${age}`);
+  assert.ok(Math.abs(Date.now() - service.snapshot().history[0].issuedAt) < 1000);
 });

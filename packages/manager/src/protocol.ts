@@ -2,8 +2,6 @@ export const ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
 export const COMMAND_TYPE_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
 export const COMMAND_EXPIRES_IN_MS = 5000;
 
-export type ParamType = "string" | "number" | "integer" | "boolean" | "json";
-
 export interface ParamSpec {
   type: string;
   label?: string;
@@ -195,6 +193,8 @@ export interface DeviceView {
   presenceBootId?: string;
   heartbeatBootId?: string;
   lastHeartbeatAt?: number;
+  /** Device clock minus this computer's clock, in milliseconds. */
+  clockOffset?: number;
   lastSeenAt?: number;
   device: Record<string, unknown>;
   runtime: Record<string, unknown>;

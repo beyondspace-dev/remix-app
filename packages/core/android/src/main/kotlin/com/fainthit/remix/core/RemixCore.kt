@@ -15,6 +15,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraMetadata
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -427,6 +430,26 @@ class RemixCore(private val activity: Activity) {
         return KeyboardStatus(visible, height)
     }
 
+    /** Cameras in Android's order, which puts the main camera of each side first. */
+    fun getCameras(): List<CameraInfo> {
+        val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        return manager.cameraIdList.map { id ->
+            val details = manager.getCameraCharacteristics(id)
+            val facing = when (details.get(CameraCharacteristics.LENS_FACING)) {
+                CameraCharacteristics.LENS_FACING_BACK -> "back"
+                CameraCharacteristics.LENS_FACING_FRONT -> "front"
+                else -> null
+            }
+            val focusModes = details.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+            CameraInfo(
+                id = id,
+                facing = facing,
+                autoFocus = focusModes?.any { it != CameraMetadata.CONTROL_AF_MODE_OFF } == true,
+                label = "Camera $id" + (facing?.let { " ($it)" } ?: ""),
+            )
+        }
+    }
+
     fun getMediaVolume(): MediaVolume {
         val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
@@ -805,6 +828,13 @@ data class ScreenStatus(
 data class KeyboardStatus(
     val visible: Boolean,
     val height: Int,
+)
+
+data class CameraInfo(
+    val id: String,
+    val facing: String?,
+    val autoFocus: Boolean,
+    val label: String,
 )
 
 data class MediaVolume(
