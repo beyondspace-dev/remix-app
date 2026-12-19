@@ -4,6 +4,7 @@ import type {
   RemixBatteryStatus,
   RemixCorePlugin,
   RemixDevicePolicyState,
+  RemixHostInfo,
   RemixInstalledProject,
   RemixInstallProjectPackageResult,
   RemixKeyboardStatus,
@@ -49,6 +50,10 @@ export class RemixCoreWeb extends WebPlugin implements RemixCorePlugin {
       lockTaskPermitted: false,
       lockTaskActive: false,
     };
+  }
+
+  async getHostInfo(): Promise<RemixHostInfo> {
+    return {};
   }
 
   async getBatteryStatus(): Promise<RemixBatteryStatus> {

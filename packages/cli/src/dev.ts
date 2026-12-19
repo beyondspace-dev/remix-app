@@ -14,12 +14,14 @@ import {
 
 import { createProjectManifest } from "./build.js";
 import { loadRemixConfig, resolveViteConfig } from "./config.js";
+import { openDevBrowser, type DevBrowser } from "./dev-browser.js";
 import { relativeImport } from "./paths.js";
 
 export interface DevOptions {
   cwd: string;
   host?: string | boolean;
   port?: number;
+  /** Opens a separate browser window with touch input. */
   open?: boolean;
 }
 
@@ -29,6 +31,7 @@ const FRAME_HTML = `<!doctype html>
 <html>
   <head>
     <meta charset="UTF-8" />
+    <style>::-webkit-scrollbar { width: 0; height: 0; }</style>
   </head>
   <body></body>
 </html>
@@ -83,8 +86,24 @@ export async function devProject(options: DevOptions): Promise<ViteDevServer> {
   await server.listen();
   server.printUrls();
   printDevHints(server);
-  bindShutdown(server);
+  bindShutdown(
+    server,
+    options.open ? await openServer(server, cwd) : undefined,
+  );
   return server;
+}
+
+async function openServer(
+  server: ViteDevServer,
+  cwd: string,
+): Promise<DevBrowser | undefined> {
+  const url = server.resolvedUrls?.local[0];
+  const browser = url && (await openDevBrowser(url, cwd));
+  if (browser) return browser;
+
+  console.log("Chrome or Edge was not found, so touch input is not available.");
+  server.openBrowser();
+  return undefined;
 }
 
 function getDevPaths(cwd: string): DevPaths {
@@ -119,7 +138,7 @@ async function createDevServer(
   }
 
   if (options.open !== undefined) {
-    serverOptions.open = options.open;
+    serverOptions.open = false;
   }
 
   const requiredConfig: InlineConfig = {
@@ -262,7 +281,7 @@ function printDevHints(server: ViteDevServer): void {
   console.log("Keyboard: Esc/Backspace=BACK, +/-=VOLUME_UP/DOWN");
 }
 
-function bindShutdown(server: ViteDevServer): void {
+function bindShutdown(server: ViteDevServer, browser?: DevBrowser): void {
   let closing = false;
   const close = async (): Promise<void> => {
     if (closing) {
@@ -270,7 +289,7 @@ function bindShutdown(server: ViteDevServer): void {
     }
 
     closing = true;
-    await server.close();
+    await Promise.all([browser?.close(), server.close()]);
   };
 
   process.once("SIGINT", () => {

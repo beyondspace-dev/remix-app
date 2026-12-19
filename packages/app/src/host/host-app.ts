@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import { RemixCore } from "@remixapp/core";
 import type {
   RemixDevicePolicyState,
+  RemixHostInfo,
   RemixProjectConfiguration,
   RemixProjectConfigurationReady,
 } from "@remixapp/core";
@@ -33,18 +34,15 @@ export function createHostApp(root: HTMLElement): void {
   const ui = createHostUi(root, { onProjectShown: () => runtime.focus() });
   if (import.meta.env.DEV) installDevHostGlobal(ui);
   const panelActions = {
-    setError: (message: string) => {
-      ui.hostErrorInfo.textContent = message;
-    },
-    setStatus: (message: string) => {
-      ui.hostStatus.textContent = message;
+    setStatus: (message: string, failed = false) => {
+      ui.hostErrorInfo.textContent = failed ? message : "";
+      if (!failed) ui.hostStatus.textContent = message;
     },
   };
   const hostProjectPanel = createHostPanelContext({
     ...panelActions,
     statusRoot: ui.projectPanelStatus,
     buttonRoot: ui.projectPanelButtons,
-    statusTags: ["div", "div"],
   });
   const handleHostKey = createAdminKeyHandler(ui);
   const runtime = new RemixProjectRuntime(ui.projectContainer, {
@@ -58,6 +56,7 @@ export function createHostApp(root: HTMLElement): void {
       throw Error("Host busy");
     managing = true;
     ui.projectImportButton.disabled = true;
+    ui.hostErrorInfo.textContent = "";
     try {
       if (type === "project.reset" && runtime.active) await runtime.reset();
       else {
@@ -89,17 +88,18 @@ export function createHostApp(root: HTMLElement): void {
         }
         const source = {
           url: nativeFileUrlToWebViewUrl(project.url),
-          label: "active installed project",
+          label: "설치된 프로젝트",
         };
         const result = await runtime.start(source.url);
         await renderHostInfo(ui, runtime, result, source);
         if (result.rollbackReason) throw Error(result.rollbackReason);
       }
-      ui.hostStatus.textContent = "Project mounted";
+      ui.hostStatus.textContent = "실행 중";
       ui.showProjectPage();
     } catch (error) {
-      ui.hostErrorInfo.textContent = String(error);
-      ui.hostStatus.textContent = "Control failed";
+      ui.hostErrorInfo.textContent =
+        error instanceof Error ? error.message : String(error);
+      ui.hostStatus.textContent = "작업 실패";
       if (!runtime.active) ui.showAdminPage();
       throw error;
     } finally {
@@ -112,7 +112,7 @@ export function createHostApp(root: HTMLElement): void {
   ui.retryButton.onclick = () =>
     void control("project.reload").catch(console.error);
   ui.rollbackButton.onclick = () => {
-    if (confirm("Restore previous project?"))
+    if (confirm("이전 프로젝트로 되돌릴까요?"))
       void control("project.rollback").catch(console.error);
   };
   void RemixCore.projectSlot({ operation: "status" }).then(
@@ -154,16 +154,12 @@ export function createHostApp(root: HTMLElement): void {
   if (Capacitor.isNativePlatform()) {
     void RemixCore.addListener("device:key", handleHostKey);
     void RemixCore.addListener("projectInstallRequested", (event) => {
-      void installRequestedProject(event.path, "deploy package");
+      void installRequestedProject(event.path, "배포한 패키지");
     });
     void RemixCore.addListener("project:lifecycle", () => {
       void consumeLaunchInstall(ui, installRequestedProject);
     });
   }
-
-  //   ui.closeAdminButton.addEventListener("click", () => {
-  //     void ui.showProjectPage();
-  //   });
 
   ui.projectImportButton.addEventListener("click", () => {
     void importProject(ui, runtime);
@@ -186,11 +182,11 @@ async function consumeLaunchInstall(
     const launchInstall = await RemixCore.consumeLaunchProjectInstall();
 
     if (launchInstall.path) {
-      await install(launchInstall.path, "launch install");
+      await install(launchInstall.path, "실행할 때 설치한 패키지");
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    ui.hostStatus.textContent = `Launch install failed: ${message}`;
+    ui.hostStatus.textContent = "설치 실패";
     ui.hostErrorInfo.textContent = message;
     console.error(error);
   }
@@ -236,7 +232,8 @@ async function startInitialProject(
         mounted: false,
         status: "empty",
       });
-      ui.hostStatus.textContent = "No project installed";
+      ui.hostStatus.textContent = "설치된 프로젝트가 없습니다";
+      await renderDeviceInfo(ui);
       await importProject(ui, runtime, {
         showAdminAfterMount: shouldShowAdminOnStart(),
         showAdminOnCancel: true,
@@ -246,7 +243,7 @@ async function startInitialProject(
     }
 
     const result = await runtime.start(source.url);
-    ui.hostStatus.textContent = "Project mounted";
+    ui.hostStatus.textContent = "실행 중";
     await renderHostInfo(ui, runtime, result, source);
 
     if (shouldShowAdminOnStart()) {
@@ -257,8 +254,9 @@ async function startInitialProject(
       await showConfigurationRequired(ui, runtime, source, error.configuration);
       return;
     }
+    await renderDeviceInfo(ui, source?.url, { name: "불러오기 실패" });
     const message = error instanceof Error ? error.message : String(error);
-    ui.hostStatus.textContent = `Project failed: ${message}`;
+    ui.hostStatus.textContent = "실행 실패";
     ui.hostErrorInfo.textContent = message;
     ui.showAdminPage();
     console.error(error);
@@ -277,14 +275,15 @@ async function importProject(
   options: ImportProjectOptions = {},
 ): Promise<void> {
   ui.projectImportButton.disabled = true;
-  ui.hostStatus.textContent = "Selecting project...";
+  const previousStatus = ui.hostStatus.textContent;
+  ui.hostStatus.textContent = "프로젝트를 선택하는 중";
   let pickedPath: string | undefined;
 
   try {
     const picked = await RemixCore.pickProjectPackage();
 
     if (picked.canceled || !picked.path) {
-      ui.hostStatus.textContent = "Project import canceled";
+      ui.hostStatus.textContent = previousStatus;
       if (options.showAdminOnCancel) {
         ui.showAdminPage();
       }
@@ -294,7 +293,7 @@ async function importProject(
     pickedPath = picked.path;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    ui.hostStatus.textContent = `Project import failed: ${message}`;
+    ui.hostStatus.textContent = "가져오기 실패";
     ui.hostErrorInfo.textContent = message;
     if (options.showAdminOnFailure) {
       ui.showAdminPage();
@@ -307,7 +306,7 @@ async function importProject(
   if (pickedPath) {
     await installProjectFromPath(ui, runtime, pickedPath, {
       ...options,
-      label: "imported package",
+      label: "가져온 패키지",
     });
   }
 }
@@ -323,17 +322,17 @@ async function installProjectFromPath(
   options: InstallProjectFromPathOptions,
 ): Promise<void> {
   ui.projectImportButton.disabled = true;
-  ui.hostStatus.textContent = "Installing project...";
+  ui.hostStatus.textContent = "프로젝트를 설치하는 중";
 
   let source: ProjectSource | undefined;
   try {
     const installed = await RemixCore.installProjectPackage({ path });
 
-    ui.hostStatus.textContent = "Loading project...";
+    ui.hostStatus.textContent = "프로젝트를 불러오는 중";
     const projectUrl = nativeFileUrlToWebViewUrl(installed.url);
     source = { label: options.label, url: projectUrl };
     const result = await runtime.start(projectUrl);
-    ui.hostStatus.textContent = "Project mounted";
+    ui.hostStatus.textContent = "실행 중";
     await renderHostInfo(ui, runtime, result, source);
     if (options.showAdminAfterMount) {
       ui.showAdminPage();
@@ -346,7 +345,9 @@ async function installProjectFromPath(
       return;
     }
     const message = error instanceof Error ? error.message : String(error);
-    ui.hostStatus.textContent = `Project install failed: ${message}`;
+    if (source && !runtime.active)
+      await renderDeviceInfo(ui, source.url, { name: "불러오기 실패" });
+    ui.hostStatus.textContent = "설치 실패";
     ui.hostErrorInfo.textContent = message;
     if (options.showAdminOnFailure) {
       ui.showAdminPage();
@@ -362,7 +363,7 @@ async function exitApp(
   runtime: RemixProjectRuntime,
 ): Promise<void> {
   ui.hostExitButton.disabled = true;
-  ui.hostStatus.textContent = "Exiting app...";
+  ui.hostStatus.textContent = "앱을 종료하는 중";
 
   try {
     await runtime.stop();
@@ -373,14 +374,58 @@ async function exitApp(
     }
 
     window.close();
-    ui.hostStatus.textContent = "Exit requested";
+    ui.hostStatus.textContent = "종료를 요청했습니다";
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    ui.hostStatus.textContent = `Exit failed: ${message}`;
+    ui.hostStatus.textContent = "종료 실패";
     ui.hostErrorInfo.textContent = message;
     ui.hostExitButton.disabled = false;
     console.error(error);
   }
+}
+
+type InfoRow = [label: string, value: string];
+
+function renderInfo(root: HTMLElement, rows: InfoRow[]): void {
+  root.replaceChildren(
+    ...rows.flatMap(([label, value]) => {
+      const term = document.createElement("dt");
+      const description = document.createElement("dd");
+      term.textContent = label;
+      description.textContent = value;
+      return [term, description];
+    }),
+  );
+}
+
+async function renderDeviceInfo(
+  ui: HostUi,
+  source?: string,
+  project?: { name: string; version?: string },
+): Promise<void> {
+  const [policy, host] = await Promise.all([
+    getDevicePolicyState().catch(() => undefined),
+    RemixCore.getHostInfo().catch((): RemixHostInfo => ({})),
+  ]);
+
+  const empty = !project;
+  ui.resetButton.hidden = ui.retryButton.hidden = empty;
+  ui.projectImportButton.classList.toggle("primary", empty);
+  (empty ? ui.mainActions : ui.installActions).prepend(ui.projectImportButton);
+  ui.installDetails.hidden = !source;
+  ui.installPath.textContent = source ?? "";
+  ui.policyDetails.hidden = true;
+  renderInfo(ui.hostInfo, [
+    [
+      "프로젝트",
+      project
+        ? [project.name, project.version].filter(Boolean).join(" ")
+        : "설치 안 됨",
+    ],
+    ["Host", host.hostVersion ?? "알 수 없음"],
+    ["WebView", describeWebView(host)],
+    ...(policy ? describeDevicePolicy(policy) : []),
+  ]);
 }
 
 async function renderHostInfo(
@@ -389,16 +434,16 @@ async function renderHostInfo(
   result: RemixProjectStartResult,
   source: ProjectSource,
 ): Promise<void> {
-  const devicePolicyState = await getDevicePolicyState();
-
   ui.projectTitle.textContent = result.manifest.name;
-  ui.hostProjectInfo.textContent = formatProjectInfo(result.manifest);
-  ui.hostSourceInfo.textContent = `${source.label}: ${result.baseUrl}`;
-  ui.hostDeviceInfo.textContent = formatDeviceInfo(devicePolicyState);
-  ui.hostPolicyInfo.textContent = formatPolicyInfo(result.manifest);
-  ui.hostErrorInfo.textContent = result.rollbackReason ?? "None";
+  await renderDeviceInfo(ui, `${source.label} (${result.baseUrl})`, {
+    name: result.manifest.name,
+    version: result.manifest.version,
+  });
+  renderInfo(ui.hostPolicyInfo, describePolicy(result.manifest));
+  ui.policyDetails.hidden = !ui.hostPolicyInfo.childElementCount;
+  ui.hostErrorInfo.textContent = result.rollbackReason ?? "";
   if (result.rollbackReason)
-    ui.hostStatus.textContent = "Previous project restored";
+    ui.hostStatus.textContent = "이전 프로젝트로 복원했습니다";
   ui.rollbackButton.disabled = !(
     await RemixCore.projectSlot({ operation: "status" })
   ).available;
@@ -417,14 +462,12 @@ async function showConfigurationRequired(
       ? configuration.missing.join(", ")
       : "";
   ui.projectTitle.textContent = configuration.project;
-  ui.hostStatus.textContent = "Project constants required";
-  ui.hostProjectInfo.textContent = configuration.project;
-  ui.hostSourceInfo.textContent = `${source.label}: ${source.url}`;
-  ui.hostDeviceInfo.textContent = formatDeviceInfo(
-    await getDevicePolicyState(),
-  );
-  ui.hostPolicyInfo.textContent = "Waiting for required constants";
-  ui.hostErrorInfo.textContent = `Missing constants: ${missing}`;
+  ui.hostStatus.textContent = "상수를 입력해야 실행할 수 있습니다";
+  await renderDeviceInfo(ui, `${source.label} (${source.url})`, {
+    name: configuration.project,
+  });
+  ui.hostPolicyInfo.replaceChildren();
+  ui.hostErrorInfo.textContent = `입력하지 않은 상수: ${missing}`;
   ui.resetButton.disabled = true;
   renderConstantsEditor(ui, runtime, source, configuration);
   ui.showAdminPage();
@@ -437,27 +480,35 @@ function renderConstantsEditor(
   configuration: RemixProjectConfiguration,
 ): void {
   ui.projectConstantsSection.hidden = configuration.constants.length === 0;
+  ui.projectConstantsSaveButton.classList.toggle(
+    "primary",
+    configuration.status === "needsConfiguration",
+  );
   ui.projectConstantsFields.replaceChildren();
   ui.projectConstantsError.textContent = "";
 
   for (const constant of configuration.constants) {
     const label = document.createElement("label");
+    label.className = "field";
     const title = document.createElement("span");
     const meta = constant.metadata as
       import("@remixapp/sdk").RemixConstantDefinition | undefined;
     title.textContent = [meta?.group, meta?.label ?? constant.id]
       .filter(Boolean)
       .join(" · ");
-    if (meta?.description)
-      title.append(document.createElement("br"), meta.description);
+    if (meta?.description) {
+      const description = document.createElement("small");
+      description.textContent = meta.description;
+      title.append(description);
+    }
     const detail = document.createElement("small");
     detail.textContent = meta?.sensitive
-      ? "Protected"
+      ? "보호된 값"
       : constant.hasDefault
-        ? `Default: ${constant.default ?? ""}`
+        ? `기본값: ${constant.default || "없음"}`
         : constant.required
-          ? "Required"
-          : "Optional";
+          ? "필수"
+          : "선택";
     title.append(detail);
 
     const input =
@@ -522,7 +573,7 @@ async function saveConstantsAndRestart(
   ui.projectConstantsResetButton.disabled = true;
   ui.projectImportButton.disabled = true;
   ui.projectConstantsError.textContent = "";
-  ui.hostStatus.textContent = "Saving constants...";
+  ui.hostStatus.textContent = "상수를 저장하는 중";
 
   let saved: RemixProjectConfigurationReady | undefined;
   try {
@@ -549,7 +600,7 @@ async function saveConstantsAndRestart(
     });
     const result = await runtime.start(source.url);
     await renderHostInfo(ui, runtime, result, source);
-    ui.hostStatus.textContent = "Project mounted";
+    ui.hostStatus.textContent = "실행 중";
     ui.showProjectPage();
   } catch (error) {
     if (saved) {
@@ -557,8 +608,7 @@ async function saveConstantsAndRestart(
     }
     const message = error instanceof Error ? error.message : String(error);
     ui.projectConstantsError.textContent = message;
-    ui.hostStatus.textContent = `Constants save failed: ${message}`;
-    ui.hostErrorInfo.textContent = message;
+    ui.hostStatus.textContent = "상수 저장 실패";
     console.error(error);
   } finally {
     ui.projectConstantsSaveButton.disabled = false;
@@ -590,40 +640,48 @@ async function getDevicePolicyState(): Promise<
   return RemixCore.getDevicePolicyState();
 }
 
-function formatProjectInfo(manifest: RemixProjectManifest): string {
-  return `${manifest.name} ${manifest.version}`;
+function describeWebView(host: RemixHostInfo): string {
+  const version =
+    host.webViewVersion ??
+    /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1] ??
+    "알 수 없음";
+  return host.webViewPackage ? `${version} (${host.webViewPackage})` : version;
 }
 
-function formatDeviceInfo(state: RemixDevicePolicyState | undefined): string {
-  if (!state) {
-    return "Native device state unavailable";
-  }
-
+function describeDevicePolicy(state: RemixDevicePolicyState): InfoRow[] {
   return [
-    `Device owner: ${yesNo(state.deviceOwner)}`,
-    `Admin active: ${yesNo(state.adminActive)}`,
-    `Kiosk permitted: ${yesNo(state.lockTaskPermitted)}`,
-    `Kiosk active: ${yesNo(state.lockTaskActive)}`,
-  ].join(" | ");
+    ["Device Owner", state.deviceOwner ? "등록됨" : "등록 안 됨"],
+    ["기기 관리자", state.adminActive ? "활성" : "비활성"],
+    [
+      "키오스크",
+      state.lockTaskActive
+        ? "실행 중"
+        : state.lockTaskPermitted
+          ? "꺼짐"
+          : "허용 안 됨",
+    ],
+  ];
 }
 
-function formatPolicyInfo(manifest: RemixProjectManifest): string {
+function describePolicy(manifest: RemixProjectManifest): InfoRow[] {
+  const { screen, input } = manifest;
   return [
-    `Kiosk requested: ${yesNo(manifest.kiosk ?? false)}`,
-    "Foreground runtime: always enabled",
-    "CPU keep-awake: always enabled",
-    `Keep screen on: ${yesNo(manifest.screen?.keepOn ?? false)}`,
-    `Auto brightness: ${yesNo(manifest.screen?.autoBrightness ?? false)}`,
-    `Immersive: ${yesNo(manifest.screen?.immersive ?? false)}`,
-    `Hide system bars: ${yesNo(manifest.screen?.hideSystemBars ?? false)}`,
-    `Keyboard adjust: ${manifest.screen?.keyboard?.adjust ?? "resize"}`,
-    `Keyboard state: ${manifest.screen?.keyboard?.state ?? "unspecified"}`,
-    `Screen timeout: ${manifest.screen?.timeout ?? "none"}`,
-    `Capture back: ${yesNo(manifest.input?.captureBack ?? false)}`,
-    `Captured keys: ${manifest.input?.capturedKeys?.join(", ") || "none"}`,
-  ].join("\n");
+    ["키오스크", onOff(manifest.kiosk)],
+    ["화면 켜짐 유지", onOff(screen?.keepOn)],
+    ["자동 밝기", onOff(screen?.autoBrightness)],
+    [
+      "화면 꺼짐 시간",
+      screen?.timeout ? `${screen.timeout / 1000}초` : "기기 설정",
+    ],
+    ["전체 화면", onOff(screen?.immersive)],
+    ["시스템 표시줄 숨김", onOff(screen?.hideSystemBars)],
+    ["키보드가 열릴 때", screen?.keyboard?.adjust ?? "resize"],
+    ["키보드 상태", screen?.keyboard?.state ?? "unspecified"],
+    ["뒤로 버튼 받기", onOff(input?.captureBack)],
+    ["받는 버튼", input?.capturedKeys?.join(", ") || "없음"],
+  ];
 }
 
-function yesNo(value: boolean): string {
-  return value ? "Yes" : "No";
+function onOff(value = false): string {
+  return value ? "켜짐" : "꺼짐";
 }

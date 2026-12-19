@@ -6,12 +6,14 @@ import type {
   RemixMqttStatus,
   RemixEventMap,
 } from "@remixapp/sdk";
+import type { DevLog } from "./log.js";
 import type { DevStatusContext } from "./status.js";
 
 export function resolveDevManifest(
   source: RemixProjectManifest,
   root: HTMLElement,
 ) {
+  root.hidden = !Object.keys(source.constants ?? {}).length;
   const ids = Object.entries(source.constants ?? {});
   const key =
     "remix:dev:" + encodeURIComponent(source.projectId ?? source.name);
@@ -19,10 +21,10 @@ export function resolveDevManifest(
   let missing = false;
   if (ids.length) {
     const form = document.createElement("form");
-    form.innerHTML = "<strong>Constants</strong>";
     const inputs = new Map<string, HTMLInputElement>();
     for (const [id, spec] of ids) {
       const label = document.createElement("label");
+      label.className = "field";
       label.textContent = spec.label ?? id;
       const input = document.createElement("input");
       input.type = spec.sensitive
@@ -32,6 +34,7 @@ export function resolveDevManifest(
           : "text";
       input.step = "any";
       input.required = !!spec.required && spec.default === undefined;
+      if (input.required) label.append(" (필수)");
       input.placeholder = spec.placeholder ?? id;
       const value =
         (spec.sensitive ? sessionStorage : localStorage).getItem(
@@ -47,7 +50,7 @@ export function resolveDevManifest(
       inputs.set(id, input);
     }
     const submit = document.createElement("button");
-    submit.textContent = "Apply & reload";
+    submit.textContent = "적용하고 새로고침";
     form.append(submit);
     form.onsubmit = (e) => {
       e.preventDefault();
@@ -59,7 +62,7 @@ export function resolveDevManifest(
       }
       location.reload();
     };
-    root.prepend(form);
+    root.append(form);
   }
   const manifest = structuredClone(source);
   for (const field of ["mqtt", "input", "screen", "nativeEvents"] as const) {
@@ -118,62 +121,59 @@ function match(payload: unknown, when: Record<string, unknown>) {
 }
 
 export function installSimulator(
-  root: HTMLElement,
   manifest: RemixProjectManifest,
   events: EventBus,
   scope: SubscriptionScope,
   status: DevStatusContext,
+  log: DevLog,
   invoke: (
     type: RemixActionType,
     args?: Record<string, unknown>,
   ) => Promise<void>,
 ) {
-  root.innerHTML = `
-  <strong>Device simulator</strong>
-  <label>Battery <input data-battery type="range" min="0" max="100" value="100"></label>
-  <label><input data-charge type="checkbox" checked> Charging</label>
-  <label><input data-online type="checkbox" checked> Network</label>
-  <strong>MQTT</strong>
-  <select data-connection></select>
-  <input data-topic placeholder="Topic" value="demo/test">
-  <input data-payload placeholder="Payload" value="hello">
-  <button data-inject>Receive</button>
-  <details><summary>External broker</summary>
-  <input data-url placeholder="wss://broker/mqtt"><button data-connect>Connect</button></details>
-  <strong>Scenario</strong>
-  <button data-record>Record</button><button data-replay>Replay</button>
-  <pre data-log></pre>`;
   const el = <T extends HTMLElement = HTMLInputElement>(attr: string) =>
-    root.querySelector<T>("[data-" + attr + "]")!;
-  const log = (...parts: unknown[]) => {
-    const field = el("log");
-    field.textContent = (
-      new Date().toLocaleTimeString() +
-      " " +
-      parts
-        .map((v) => (typeof v === "string" ? v : JSON.stringify(v)))
-        .join(" ") +
-      "\n" +
-      field.textContent
-    ).slice(0, 5000);
-  };
+    document.querySelector<T>(`[data-${attr}]`)!;
   const names = Object.keys(manifest.mqtt?.connections ?? {});
   if (!names.length) names.push("demo");
-  for (const name of names)
-    el<HTMLSelectElement>("connection").add(new Option(name, name));
+  const connection = el<HTMLSelectElement>("connection");
+  if (!connection.options.length)
+    connection.append(...names.map((name) => new Option(name, name)));
   let active = true;
   const scenarioKey = "remix:scenario:" + (manifest.projectId ?? manifest.name);
   type Step = { at: number; type: keyof RemixEventMap; payload: any };
   let steps: Step[] = JSON.parse(localStorage.getItem(scenarioKey) ?? "[]");
   let recording = 0;
   let replaying = false;
+  const showScenario = () => {
+    el<HTMLButtonElement>("record").disabled = replaying;
+    el("record").textContent = recording ? "기록 저장" : "기록 시작";
+    el<HTMLButtonElement>("replay").disabled =
+      !!recording || replaying || !steps.length;
+    el("replay").textContent = replaying ? "재생 중" : "재생";
+  };
+  const readBattery = () => ({
+    level: Number(el("battery").value) / 100,
+    charging: el("charge").checked,
+  });
+  const readNetwork = (): RemixEventMap["device:status:network"] => ({
+    connected: el("online").checked,
+    type: el("online").checked ? "wifi" : "none",
+  });
+  Object.assign(status.simulated.battery, readBattery());
+  Object.assign(status.simulated.network, readNetwork());
+  el("battery-text").textContent = el("battery").value + "%";
+  showScenario();
   function inject(type: keyof RemixEventMap, payload: any) {
     if (scope.lifecycle.signal.aborted) return;
     if (type === "device:status:battery") {
       Object.assign(status.simulated.battery, payload);
+      el("battery").value = String(Math.round(payload.level * 100));
+      el("battery-text").textContent = el("battery").value + "%";
+      el("charge").checked = payload.charging;
       status.battery.emit();
     } else if (type === "device:status:network") {
       Object.assign(status.simulated.network, payload);
+      el("online").checked = payload.connected;
       status.network.emit();
     } else if (type === "mqtt:message")
       events.emit(type, {
@@ -187,16 +187,16 @@ export function installSimulator(
     if (recording) {
       localStorage.setItem(scenarioKey, JSON.stringify(steps));
       recording = 0;
-      el("record").textContent = "Record";
     } else {
       steps = [];
       recording = performance.now();
-      el("record").textContent = "Save";
     }
+    showScenario();
   };
   el("replay").onclick = () => {
     if (recording || replaying || !steps.length) return;
     replaying = true;
+    showScenario();
     for (const step of steps)
       scope.lifecycle.setTimeout(
         () => inject(step.type, step.payload),
@@ -205,20 +205,17 @@ export function installSimulator(
     scope.lifecycle.setTimeout(
       () => {
         replaying = false;
+        showScenario();
       },
       steps[steps.length - 1].at + 1,
     );
   };
-  el("battery").oninput = el("charge").onchange = () =>
-    inject("device:status:battery", {
-      level: Number(el("battery").value) / 100,
-      charging: el("charge").checked,
-    });
-  el("online").onchange = () =>
-    inject("device:status:network", {
-      connected: el("online").checked,
-      type: el("online").checked ? "wifi" : "none",
-    });
+  el("battery").oninput = () => {
+    el("battery-text").textContent = el("battery").value + "%";
+  };
+  el("battery").onchange = el("charge").onchange = () =>
+    inject("device:status:battery", readBattery());
+  el("online").onchange = () => inject("device:status:network", readNetwork());
   let client: import("mqtt").MqttClient | undefined;
   let live = "";
   const connected = (connection: string): RemixMqttStatus => ({
@@ -250,12 +247,15 @@ export function installSimulator(
       if (client) {
         client.end(true);
         client = undefined;
+        const name = live;
         live = "";
-        el("connect").textContent = "Connect";
+        events.emit("mqtt:status", connected(name));
+        el("connect").textContent = "연결";
         return;
       }
       const url = el("url").value;
-      if (!/^wss?:\/\//.test(url)) throw Error("Enter a WebSocket URL");
+      if (!/^wss?:\/\//.test(url))
+        throw Error("ws:// 또는 wss://로 시작하는 주소를 입력하세요");
       const mqtt = await import("mqtt");
       if (scope.lifecycle.signal.aborted) return;
       const name = el("connection").value;
@@ -264,8 +264,8 @@ export function installSimulator(
         clean: true,
         reconnectPeriod: 0,
       }));
-      el("connect").textContent = "Disconnect";
-      socket.on("error", (e) => log(e.message));
+      el("connect").textContent = "연결 해제";
+      socket.on("error", (e) => log("mqtt", e.message, true));
       socket.on("message", (topic, bytes) => receive(name, topic, bytes));
       socket.on("connect", () => {
         events.emit("mqtt:status", connected(name));
@@ -275,14 +275,19 @@ export function installSimulator(
           ) ?? [];
         if (filters.length) socket.subscribe(filters);
       });
-      socket.on("close", () => events.emit("mqtt:status", connected(name)));
+      socket.on("close", () => {
+        if (client !== socket || scope.lifecycle.signal.aborted) return;
+        el("connect").textContent = "시뮬레이터로 전환";
+        log("mqtt", "외부 브로커 연결이 끊겼습니다.", true);
+        events.emit("mqtt:status", connected(name));
+      });
     } catch (error) {
-      log(String(error));
+      log("mqtt", error instanceof Error ? error.message : error, true);
     }
   };
   scope.add(() => {
     client?.end(true);
-    root.replaceChildren();
+    el("connect").textContent = "연결";
   });
   let depth = 0;
   for (const type of [
@@ -337,12 +342,11 @@ export function installSimulator(
             }
           }
         };
-        void run().catch((e) => log(String(e)));
+        void run().catch((e) => log("rule", String(e), true));
       }
     });
   }
   return {
-    log,
     connected,
     async publish(
       connection: string,
@@ -350,10 +354,8 @@ export function installSimulator(
       payload: string | Uint8Array,
     ) {
       log(
-        "publish",
-        connection,
-        topic,
-        typeof payload === "string" ? payload : payload.byteLength + " bytes",
+        "mqtt.publish",
+        `${connection} ${topic} ${typeof payload === "string" ? payload : payload.byteLength + " bytes"}`,
       );
       if (connection === live && client) {
         if (!client.connected) throw Error("External broker unavailable");

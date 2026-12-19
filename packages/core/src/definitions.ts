@@ -16,6 +16,13 @@ export interface RemixDevicePolicyState {
   lockTaskActive: boolean;
 }
 
+export interface RemixHostInfo {
+  hostVersion?: string;
+  /** Missing on Android 7, which cannot report the WebView package. */
+  webViewVersion?: string;
+  webViewPackage?: string;
+}
+
 export interface RemixBatteryStatus {
   level: number;
   charging: boolean;
@@ -194,6 +201,7 @@ export interface RemixCorePlugin {
   }): Promise<void>;
   setKioskMode(options: { enabled: boolean }): Promise<RemixKioskResult>;
   getDevicePolicyState(): Promise<RemixDevicePolicyState>;
+  getHostInfo(): Promise<RemixHostInfo>;
   getBatteryStatus(): Promise<RemixBatteryStatus>;
   getNetworkStatus(): Promise<RemixNetworkStatus>;
   getScreenStatus(): Promise<RemixScreenStatus>;

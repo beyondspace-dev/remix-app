@@ -25,7 +25,7 @@ internal class AdminGate(private val activity:Activity) {
 
     fun request(change:Boolean, result:(Boolean)->Unit) {
         if (prompting || prefs.getLong("retry",0)>System.currentTimeMillis()) {
-            Toast.makeText(activity,"Try again later",Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity,"잠시 후 다시 시도하세요",Toast.LENGTH_SHORT).show()
             result(false)
             return
         }
@@ -36,17 +36,23 @@ internal class AdminGate(private val activity:Activity) {
                 inputType=InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             }
             AlertDialog.Builder(activity).setTitle(title).setView(field)
-                .setPositiveButton("OK"){ _,_-> next(field.text.toString()) }
-                .setNegativeButton("Cancel"){ _,_->finish(false) }
+                .setPositiveButton("확인"){ _,_-> next(field.text.toString()) }
+                .setNegativeButton("취소"){ _,_->finish(false) }
                 .setOnCancelListener {finish(false)}.show()
         }
         fun authorized() {
             if(!change) { finish(true);return }
-            prompt("New PIN (4–12 digits, blank to disable)") { pin ->
+            prompt("새 PIN (숫자 4~12자리, 비우면 해제)") { pin ->
                 if(pin.isEmpty()) {prefs.edit().clear().apply();finish(true)}
-                else if(!pin.matches(Regex("[0-9]{4,12}"))) finish(false)
-                else prompt("Repeat new PIN") { again ->
-                    if(again!=pin) finish(false)
+                else if(!pin.matches(Regex("[0-9]{4,12}"))) {
+                    Toast.makeText(activity,"PIN은 숫자 4~12자리로 입력하세요",Toast.LENGTH_SHORT).show()
+                    finish(false)
+                }
+                else prompt("새 PIN 다시 입력") { again ->
+                    if(again!=pin) {
+                        Toast.makeText(activity,"새 PIN이 일치하지 않습니다",Toast.LENGTH_SHORT).show()
+                        finish(false)
+                    }
                     else {
                         val salt=ByteArray(16).apply {SecureRandom().nextBytes(this)}
                         val algorithm=if(android.os.Build.VERSION.SDK_INT >= 26) "PBKDF2WithHmacSHA256" else "PBKDF2WithHmacSHA1"
@@ -60,11 +66,12 @@ internal class AdminGate(private val activity:Activity) {
             }
         }
         if(!enabled) { authorized(); return }
-        prompt("Operator PIN") { pin ->
+        prompt("운영자 PIN") { pin ->
             val salt=Base64.decode(prefs.getString("salt",""),Base64.NO_WRAP)
             val expected=Base64.decode(prefs.getString("hash",""),Base64.NO_WRAP)
             if(MessageDigest.isEqual(derive(pin,salt),expected)) authorized()
             else {
+                Toast.makeText(activity,"PIN이 틀렸습니다. 3초 후 다시 시도하세요",Toast.LENGTH_SHORT).show()
                 prefs.edit().putLong("retry",System.currentTimeMillis()+3000).apply()
                 finish(false)
             }

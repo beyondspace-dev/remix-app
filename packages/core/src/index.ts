@@ -16,6 +16,7 @@ export type {
   RemixCoreMqttStatuses,
   RemixCorePlugin,
   RemixDevicePolicyState,
+  RemixHostInfo,
   RemixInstalledProject,
   RemixInstallProjectPackageResult,
   RemixKeyboardAdjust,

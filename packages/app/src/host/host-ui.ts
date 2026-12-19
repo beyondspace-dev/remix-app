@@ -7,6 +7,8 @@ const HostUiDataMap = {
   hostStatus: "host-status",
   projectContainer: "project-container",
   projectImportButton: "import-project",
+  mainActions: "main-actions",
+  installActions: "install-actions",
   resetButton: "reset",
   rollbackButton: "rollback",
   retryButton: "retry",
@@ -14,9 +16,10 @@ const HostUiDataMap = {
   projectPanelStatus: "project-panel-status",
   projectPanelButtons: "project-panel-buttons",
   projectFlows: "project-flows",
-  hostProjectInfo: "project-info",
-  hostSourceInfo: "source-info",
-  hostDeviceInfo: "device-info",
+  hostInfo: "host-info",
+  installDetails: "install-details",
+  installPath: "install-path",
+  policyDetails: "policy-details",
   hostPolicyInfo: "policy-info",
   hostErrorInfo: "error-info",
   projectConstantsSection: "project-constants",
@@ -81,8 +84,8 @@ export function createHostUi(
   root.querySelector<HTMLButtonElement>("[data-pin]")!.onclick = async () => {
     const { granted } = await RemixCore.adminAccess({ change: true });
     nodes.hostStatus.textContent = granted
-      ? "PIN settings saved"
-      : "PIN unchanged";
+      ? "PIN 설정을 저장했습니다"
+      : "PIN을 바꾸지 않았습니다";
   };
   root.querySelector<HTMLButtonElement>("[data-close]")!.onclick = () =>
     ui.showProjectPage();
@@ -106,6 +109,7 @@ export function createHostUi(
         await RemixCore.managementUpdate({ adminVisible: true });
         (document.activeElement as HTMLElement | null)?.blur();
         hostAdmin.hidden = false;
+        hostAdmin.scrollTop = 0;
         ui.projectContainer.hidden = true;
         refresh();
       } finally {

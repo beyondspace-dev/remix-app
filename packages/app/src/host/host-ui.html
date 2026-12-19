@@ -1,60 +1,80 @@
 <main class="host-shell">
   <div data-host-admin hidden>
-    <h1 data-project-title>REMIX APP</h1>
-    <p data-host-status>Loading project...</p>
-    <div class="host-actions buttons">
-      <button type="button" data-reset disabled>Reset</button>
-      <button type="button" data-rollback disabled>Restore previous</button>
-      <button type="button" data-retry>Reload</button>
-      <button type="button" data-pin>Set PIN</button>
-      <select data-combo aria-label="Hold keys for 3 seconds">
-        <option value="both">Hold VOL+ and VOL−</option>
-        <option value="VOLUME_UP">Hold VOL+</option>
-        <option value="VOLUME_DOWN">Hold VOL−</option>
-      </select>
-      <button type="button" data-close>Close</button>
-      <button type="button" data-import-project>Import project</button>
-      <button type="button" data-exit-app>Exit app</button>
-    </div>
-    <label><input type="checkbox" data-watchdog> Restart unresponsive project after 60 seconds</label>
-    <label><input type="checkbox" data-boot> Launch Host on boot (Device Owner)</label>
-    <hr />
-    <section>
-      <div class="status" data-project-panel-status></div>
-    </section>
-    <section class="project-flows" data-project-flows hidden></section>
-    <section>
-      <div class="buttons" data-project-panel-buttons></div>
-    </section>
-    <hr />
-    <section class="project-constants" data-project-constants hidden>
-      <h2>Constants</h2>
-      <form data-project-constants-form>
-        <div class="project-constants-fields" data-project-constants-fields></div>
-        <div class="buttons">
-          <button type="button" data-project-constants-reset>Use defaults</button>
-          <button type="submit" data-project-constants-save>Save and restart</button>
-        </div>
-        <p class="project-constants-error" data-project-constants-error></p>
-      </form>
-    </section>
-    <hr />
-    <details>
-      <summary>Status</summary>
-
-      <div class="status" data-host-info>
-        <div>Project</div>
-        <div data-project-info>None</div>
-        <div>Source</div>
-        <div data-source-info>Unknown</div>
-        <div>Device</div>
-        <div data-device-info>Unknown</div>
-        <div>Policy</div>
-        <div data-policy-info>None</div>
-        <div>Last error</div>
-        <div data-error-info>None</div>
+    <header>
+      <div class="title">
+        <h1 data-project-title>remixApp</h1>
+        <p data-host-status role="status">프로젝트를 불러오는 중</p>
       </div>
-    </details>
+      <button type="button" data-close>닫기</button>
+    </header>
+
+    <p class="notice" role="alert" data-error-info></p>
+
+    <div class="columns">
+      <div>
+        <section>
+          <div class="buttons main-actions" data-main-actions>
+            <button type="button" class="primary" data-reset disabled>초기화</button>
+            <button type="button" data-retry>다시 불러오기</button>
+          </div>
+        </section>
+        <section class="project-panel">
+          <div class="flows" data-project-flows hidden></div>
+          <dl data-project-panel-status hidden></dl>
+          <div class="buttons" data-project-panel-buttons></div>
+        </section>
+        <section data-project-constants hidden>
+          <h2>상수</h2>
+          <form data-project-constants-form>
+            <div class="fields" data-project-constants-fields></div>
+            <p class="error" role="alert" data-project-constants-error></p>
+            <div class="buttons">
+              <button type="submit" data-project-constants-save>저장하고 다시 시작</button>
+              <button type="button" class="ghost" data-project-constants-reset>기본값으로 채우기</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <div>
+        <section>
+          <h2>기기 정보</h2>
+          <dl data-host-info></dl>
+          <details data-install-details hidden>
+            <summary>설치 위치</summary>
+            <p data-install-path></p>
+          </details>
+          <details data-policy-details hidden>
+            <summary>프로젝트 정책</summary>
+            <dl data-policy-info></dl>
+          </details>
+        </section>
+        <section>
+          <h2>운영 설정</h2>
+          <label class="field">
+            관리자 화면 열기 · 3초간 누르기
+            <select data-combo>
+              <option value="both">볼륨 +와 볼륨 − 함께</option>
+              <option value="VOLUME_UP">볼륨 +</option>
+              <option value="VOLUME_DOWN">볼륨 −</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" data-watchdog>60초간 응답이 없으면 프로젝트 재시작</label>
+          <label class="check"><input type="checkbox" data-boot>부팅 시 Host 실행 (Device Owner 필요)</label>
+          <div class="buttons">
+            <button type="button" data-pin>PIN 설정</button>
+          </div>
+        </section>
+        <section>
+          <h2>설치와 종료</h2>
+          <div class="buttons" data-install-actions>
+            <button type="button" data-import-project>프로젝트 가져오기</button>
+            <button type="button" data-rollback disabled>이전 프로젝트 복원</button>
+            <button type="button" class="danger" data-exit-app>앱 종료</button>
+          </div>
+        </section>
+      </div>
+    </div>
   </div>
   <div data-project-container></div>
 </main>

@@ -24,6 +24,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
+import android.webkit.WebView
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -227,13 +228,14 @@ class RemixCore(private val activity: Activity) {
      * forwards the keyboard inset, because the WebView needs it to reveal the
      * focused input and would otherwise adjust a second time.
      */
-    fun installKeyboardInsets(webView: View) {
+    fun installKeyboardInsets(webView: WebView) {
         val container = webView.parent as View
         keyboardContainer = container
         ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
             val adjust = activeKeyboardAdjust()
             val keyboardHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             view.setPadding(0, 0, 0, if (adjust == "resize") keyboardHeight else 0)
+            publishSafeArea(webView, insets)
 
             if (adjust == "pan") {
                 insets
@@ -244,6 +246,20 @@ class RemixCore(private val activity: Activity) {
             }
         }
         setSoftInputMode(adjust = "resize", state = "unspecified")
+    }
+
+    /** Reports the system bars to the Host page, because WebView before 140 leaves them out of `env()`. */
+    private fun publishSafeArea(webView: WebView, insets: WindowInsetsCompat) {
+        val safeArea = insets.getInsets(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+        )
+        val bottom = if (insets.isVisible(WindowInsetsCompat.Type.ime())) 0 else safeArea.bottom
+        val density = activity.resources.displayMetrics.density
+        webView.evaluateJavascript(
+            "document.documentElement.style.setProperty('--host-safe-top', '${safeArea.top / density}px');" +
+                "document.documentElement.style.setProperty('--host-safe-bottom', '${bottom / density}px')",
+            null,
+        )
     }
 
     fun applySystemUiMode() {

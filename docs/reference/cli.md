@@ -53,7 +53,7 @@ remix-cli dev [--cwd <path>] [--host [host]] [--port <port>] [--open]
 | `--host`        | network interface에서 접근할 수 있도록 Vite server를 엽니다. |
 | `--host <host>` | bind할 host 주소를 직접 지정합니다.                          |
 | `--port <port>` | 0보다 큰 정수 port를 지정합니다.                             |
-| `--open`        | 시작 후 브라우저를 엽니다.                                   |
+| `--open`        | 터치 입력을 쓸 수 있는 Chrome 또는 Edge 창을 따로 엽니다.    |
 
 ```sh
 remix-cli dev --host 0.0.0.0 --port 5173 --open

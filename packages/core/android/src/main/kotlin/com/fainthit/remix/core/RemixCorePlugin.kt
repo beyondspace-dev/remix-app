@@ -12,9 +12,11 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.util.Base64
 import android.util.Log
 import android.view.KeyEvent
+import android.webkit.WebView
 import androidx.activity.result.ActivityResult
 import com.fainthit.remix.core.mqtt.RemixMqttMessage
 import com.fainthit.remix.core.mqtt.RemixMqttRuntime
@@ -362,6 +364,21 @@ class RemixCorePlugin : Plugin() {
             put("adminActive", state.adminActive)
             put("lockTaskPermitted", state.lockTaskPermitted)
             put("lockTaskActive", state.lockTaskActive)
+        })
+    }
+
+    @PluginMethod
+    fun getHostInfo(call: PluginCall) {
+        val host = context.packageManager.getPackageInfo(context.packageName, 0)
+        val webView = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WebView.getCurrentWebViewPackage()
+        } else {
+            null
+        }
+        call.resolve(JSObject().apply {
+            put("hostVersion", host.versionName)
+            put("webViewVersion", webView?.versionName)
+            put("webViewPackage", webView?.packageName)
         })
     }
 

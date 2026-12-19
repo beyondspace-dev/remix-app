@@ -15,7 +15,6 @@ export interface DevControlBridgeOptions {
   emitKey(event: RemixKeyEvent): void;
   emitLifecycle(event: RemixEventMap["project:lifecycle"]): void;
   resetProject(): void;
-  setStatus(status: string): void;
 }
 
 export type DevWindowBridge = (target: Window) => void;
@@ -54,7 +53,7 @@ export function installKeyboardBridge(
     }
 
     event.preventDefault();
-    activeKeys.delete(key);
+    if (!activeKeys.delete(key)) return;
     options.emitKey({ key, action: "up" });
   };
 
@@ -133,7 +132,6 @@ export function installDevControls(options: DevControlBridgeOptions): void {
         const state = button.dataset
           .remixLifecycle as RemixEventMap["project:lifecycle"]["state"];
         options.emitLifecycle({ state });
-        options.setStatus(`lifecycle ${state}`);
       });
     });
 

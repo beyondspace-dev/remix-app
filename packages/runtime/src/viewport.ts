@@ -14,8 +14,15 @@ export class ProjectViewport {
 
   /** Host CSS pixels per project CSS pixel. */
   get scale(): number {
-    const { width } = this.host.getBoundingClientRect();
+    const { width } = this.size;
     return this.designWidth && width > 0 ? width / this.designWidth : 1;
+  }
+
+  /** Layout size, which stays the same when the Host area is transformed. */
+  private get size(): { width: number; height: number } {
+    if (!this.host.clientWidth) return { width: 0, height: 0 };
+    const { width, height } = getComputedStyle(this.host);
+    return { width: parseFloat(width), height: parseFloat(height) };
   }
 
   readonly getPixelRatio = (): number => window.devicePixelRatio * this.scale;
@@ -39,7 +46,7 @@ export class ProjectViewport {
 
     const apply = () => {
       const scale = this.scale;
-      const { height } = this.host.getBoundingClientRect();
+      const { height } = this.size;
       element.style.width = `${this.designWidth}px`;
       element.style.height = `${height / scale}px`;
       element.style.transformOrigin = "0 0";

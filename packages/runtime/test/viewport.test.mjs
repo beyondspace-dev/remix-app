@@ -8,6 +8,10 @@ let observers;
 beforeEach(() => {
   observers = new Set();
   globalThis.window = { devicePixelRatio: 2.5 };
+  globalThis.getComputedStyle = ({ size }) => ({
+    width: `${size.width}px`,
+    height: `${size.height}px`,
+  });
   globalThis.ResizeObserver = class {
     constructor(callback) {
       this.callback = callback;
@@ -23,12 +27,13 @@ beforeEach(() => {
 
 afterEach(() => {
   delete globalThis.window;
+  delete globalThis.getComputedStyle;
   delete globalThis.ResizeObserver;
 });
 
 function createHost(width, height) {
   const size = { width, height };
-  return { size, style: {}, getBoundingClientRect: () => size };
+  return { size, style: {}, clientWidth: width };
 }
 
 test("a project without a design width uses the Host pixels", () => {

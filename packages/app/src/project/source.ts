@@ -28,7 +28,7 @@ export async function resolveProjectSource(): Promise<
 
     if (activeProject.installed && activeProject.url) {
       return {
-        label: "active installed project",
+        label: "설치된 프로젝트",
         url: nativeFileUrlToWebViewUrl(activeProject.url),
       };
     }
