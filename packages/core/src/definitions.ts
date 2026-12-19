@@ -201,6 +201,7 @@ export interface RemixCorePlugin {
   setSystemUiMode(options: {
     immersive: boolean;
     hideSystemBars: boolean;
+    blockSystemBars: boolean;
   }): Promise<void>;
   setSoftInputMode(options: {
     adjust: RemixKeyboardAdjust;

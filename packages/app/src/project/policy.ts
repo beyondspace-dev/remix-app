@@ -23,6 +23,7 @@ export async function applyProjectPolicy(
   await RemixCore.setSystemUiMode({
     immersive: manifest.screen?.immersive ?? kiosk,
     hideSystemBars: manifest.screen?.hideSystemBars ?? kiosk,
+    blockSystemBars: manifest.screen?.blockSystemBars ?? true,
   });
   await actions.invoke("device.screen.setOrientation", {
     orientation: manifest.screen?.orientation ?? "portrait",
@@ -60,7 +61,11 @@ export async function clearProjectPolicy(
     state: "unspecified",
   });
   await actions.invoke("device.screen.setTimeout", { timeout: null });
-  await RemixCore.setSystemUiMode({ immersive: false, hideSystemBars: false });
+  await RemixCore.setSystemUiMode({
+    immersive: false,
+    hideSystemBars: false,
+    blockSystemBars: false,
+  });
   await actions.invoke("device.screen.setKeepOn", { enabled: false });
   await actions.invoke("device.screen.setAutoBrightness", { enabled: false });
 }

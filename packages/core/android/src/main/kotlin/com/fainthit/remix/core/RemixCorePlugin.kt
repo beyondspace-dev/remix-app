@@ -362,6 +362,7 @@ class RemixCorePlugin : Plugin() {
         implementation.setSystemUiMode(
             immersive = call.getBoolean("immersive", false) == true,
             hideSystemBars = call.getBoolean("hideSystemBars", false) == true,
+            blockSystemBars = call.getBoolean("blockSystemBars", false) == true,
         )
         call.resolve()
     }

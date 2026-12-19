@@ -53,7 +53,7 @@ class RemixCore(private val activity: Activity) {
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val connectivityManager =
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    private var systemUiMode = SystemUiMode(immersive = false, hideSystemBars = false)
+    private var systemUiMode = SystemUiMode(immersive = false, hideSystemBars = false, blockSystemBars = false)
     private var keepScreenOn = false
     private var screenHoldReceiver: BroadcastReceiver? = null
     private var sleepRequested = false
@@ -65,6 +65,7 @@ class RemixCore(private val activity: Activity) {
     private var softInputAdjust = "resize"
     private var hostUiVisible = false
     private var keyboardContainer: View? = null
+    private var systemBarBlocker: SystemBarBlocker? = null
     private var softInputState = "unspecified"
 
     @Suppress("DEPRECATION")
@@ -176,8 +177,8 @@ class RemixCore(private val activity: Activity) {
         setSystemSetting(Settings.System.SCREEN_OFF_TIMEOUT, clamped.toString())
     }
 
-    fun setSystemUiMode(immersive: Boolean, hideSystemBars: Boolean) {
-        systemUiMode = SystemUiMode(immersive, hideSystemBars)
+    fun setSystemUiMode(immersive: Boolean, hideSystemBars: Boolean, blockSystemBars: Boolean) {
+        systemUiMode = SystemUiMode(immersive, hideSystemBars, blockSystemBars)
         applySystemUiMode()
     }
 
@@ -234,7 +235,11 @@ class RemixCore(private val activity: Activity) {
     fun installKeyboardInsets(webView: WebView) {
         val container = webView.parent as View
         keyboardContainer = container
-        ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
+        if (Build.VERSION.SDK_INT >= 31) {
+            systemBarBlocker = SystemBarBlocker(activity, webView, ::shouldBlockSystemBars)
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(container) { view, received ->
+            val insets = withoutBlockedBars(received)
             val adjust = activeKeyboardAdjust()
             val keyboardHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             view.setPadding(0, 0, 0, if (adjust == "resize") keyboardHeight else 0)
@@ -249,6 +254,21 @@ class RemixCore(private val activity: Activity) {
             }
         }
         setSoftInputMode(adjust = "resize", state = "unspecified")
+    }
+
+    private fun shouldBlockSystemBars(): Boolean {
+        val (immersive, hideSystemBars, blockSystemBars) = systemUiMode
+        return immersive && hideSystemBars && blockSystemBars && !hostUiVisible && isLockTaskActive()
+    }
+
+    private fun withoutBlockedBars(insets: WindowInsetsCompat): WindowInsetsCompat {
+        val platformInsets = insets.toWindowInsets()
+        if (Build.VERSION.SDK_INT < 31 || platformInsets == null || systemBarBlocker?.hide(platformInsets) != true) {
+            return insets
+        }
+        return WindowInsetsCompat.Builder(insets)
+            .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.NONE)
+            .build()
     }
 
     /** Reports the system bars to the Host page, because WebView before 140 leaves them out of `env()`. */
@@ -628,7 +648,7 @@ class RemixCore(private val activity: Activity) {
         setScreenHold(false)
         setKeepScreenOn(false)
         setScreenTimeout(null)
-        setSystemUiMode(immersive = false, hideSystemBars = false)
+        setSystemUiMode(immersive = false, hideSystemBars = false, blockSystemBars = false)
     }
 
     private fun allowOwnLockTaskPackage() {
@@ -850,4 +870,5 @@ data class InstalledProject(
 private data class SystemUiMode(
     val immersive: Boolean,
     val hideSystemBars: Boolean,
+    val blockSystemBars: Boolean,
 )

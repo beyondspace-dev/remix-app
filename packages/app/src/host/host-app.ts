@@ -675,6 +675,7 @@ function describePolicy(manifest: RemixProjectManifest): InfoRow[] {
     ],
     ["전체 화면", onOff(screen?.immersive)],
     ["시스템 표시줄 숨김", onOff(screen?.hideSystemBars)],
+    ["쓸어도 표시줄 숨김", onOff(screen?.blockSystemBars ?? true)],
     ["키보드가 열릴 때", screen?.keyboard?.adjust ?? "resize"],
     ["키보드 상태", screen?.keyboard?.state ?? "unspecified"],
     ["뒤로 버튼 받기", onOff(input?.captureBack)],

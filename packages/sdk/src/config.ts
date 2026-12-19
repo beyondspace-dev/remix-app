@@ -281,6 +281,15 @@ export interface RemixScreenPolicy {
   hideSystemBars?: boolean;
 
   /**
+   * Keeps the hidden Android system bars from appearing when the user swipes
+   * from an edge of the screen.
+   *
+   * The Host defaults this to `true`. It only applies while kiosk lock is active
+   * and both `immersive` and `hideSystemBars` are enabled, on Android 12 or later.
+   */
+  blockSystemBars?: boolean;
+
+  /**
    * Requested Android screen orientation while the project is active.
    *
    * The Host defaults this to `portrait` so field devices do not rotate unless
