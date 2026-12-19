@@ -18,6 +18,11 @@ export interface CommandSpec {
   execution?: string;
 }
 
+/** Identifies a device that has no registration for this site. */
+export function usbDeviceId(serial: string): string {
+  return serial.replace(/[^A-Za-z0-9._-]/g, "-").toLowerCase();
+}
+
 export type Channel = "host" | "project";
 
 // Also enforced by the Android subscriber. Broker ACLs grant access to each topic.
@@ -211,8 +216,12 @@ export interface BrokerStatus {
 
 export type Readiness = "ready" | "stale" | "offline" | "bootMismatch";
 
+export type UsbState = "connecting" | "connected" | "closed" | "outdated";
+
 export interface DeviceView {
   deviceId: string;
+  /** ADB serial while the device is managed over USB instead of the broker. */
+  serial?: string;
   online: boolean;
   presenceBootId?: string;
   heartbeatBootId?: string;
@@ -247,6 +256,8 @@ export interface CommandRecord {
 export interface Snapshot {
   now: number;
   broker: BrokerStatus;
+  /** Management link state by ADB serial. */
+  usb: Record<string, UsbState>;
   siteId: string;
   devices: DeviceView[];
   history: CommandRecord[];

@@ -10,12 +10,16 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+internal interface ManagementTransport : AutoCloseable {
+    fun publish(topic: String, data: JSONObject, retained: Boolean = false)
+}
+
 /** One serialized worker owns all blocking Paho operations. Never queue offline commands. */
 internal class ManagementClient(
     val config: ManagementConfig,
     private val onReady: () -> Unit,
-    private val onCommand: (String, JSONObject) -> Unit,
-) : AutoCloseable {
+    private val onCommand: (ManagementClient, String, JSONObject) -> Unit,
+) : ManagementTransport {
     private val base = "remixapp/v1/${config.siteId}/devices/${config.deviceId}/"
     private val topics = arrayOf(base + "commands/host", base + "commands/project", base + "commands/admin")
     private val worker = Executors.newSingleThreadScheduledExecutor()
@@ -34,7 +38,7 @@ internal class ManagementClient(
             override fun messageArrived(topic: String, message: MqttMessage) {
                 if (!active || !ready || message.isRetained || topic !in topics || message.payload.size > 65536) return
                 val data = runCatching { JSONObject(String(message.payload, Charsets.UTF_8)) }.getOrNull() ?: return
-                main.post { if (active && ready) onCommand(topic.substringAfterLast('/'), data) }
+                main.post { if (active && ready) onCommand(this@ManagementClient, topic.substringAfterLast('/'), data) }
             }
         })
         worker.scheduleWithFixedDelay({
@@ -70,7 +74,7 @@ internal class ManagementClient(
         }, 0, 5, TimeUnit.SECONDS)
     }
 
-    fun publish(topic: String, data: JSONObject, retained: Boolean = false) {
+    override fun publish(topic: String, data: JSONObject, retained: Boolean) {
         if (!active || !ready) return
         val bytes = data.toString().toByteArray()
         if (bytes.size > 512 * 1024) return

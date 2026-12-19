@@ -26,7 +26,9 @@ npm run deploy
 
 ## 현장 기기 조회와 명령
 
-[기기를 등록](../guides/management.md)하고 환경 변수 `REMIX_BROKER`, `REMIX_SITE`를 지정합니다. 인증 시 mqtts 주소와 `REMIX_USERNAME`, `REMIX_PASSWORD`를 사용합니다. 비밀번호는 명령 기록이나 소스에 남기지 마세요.
+USB로 연결한 기기는 등록하거나 환경 변수를 지정하지 않아도 바로 사용할 수 있습니다. 기기 ID는 `remix-cli devices`로 확인합니다. `REMIX_BROKER`를 지정하면 USB 대신 브로커로 연결된 기기를 사용합니다.
+
+무선으로 사용하려면 [기기를 등록](../guides/management.md)하고 환경 변수 `REMIX_BROKER`, `REMIX_SITE`를 지정합니다. 인증 시 mqtts 주소와 `REMIX_USERNAME`, `REMIX_PASSWORD`를 사용합니다. 비밀번호는 명령 기록이나 소스에 남기지 마세요.
 
 ```powershell
 $env:REMIX_BROKER = "mqtts://broker.example.com:8883"

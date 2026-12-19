@@ -5,6 +5,7 @@ import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.os.Process
 import android.util.Log
+import com.fainthit.remix.core.management.ManagementRuntime
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -55,7 +56,10 @@ internal class RemixDeployServer(
 
             while (!closed) {
                 val installed = try {
-                    server.accept().use(::handleClient)
+                    val socket = server.accept()
+                    val result = handleClient(socket)
+                    if (result != null) socket.close()
+                    result == true
                 } catch (error: IOException) {
                     if (!closed) Log.e(TAG, "Deploy connection failed", error)
                     false
@@ -69,7 +73,8 @@ internal class RemixDeployServer(
         }
     }
 
-    private fun handleClient(socket: LocalSocket): Boolean {
+    /** Returns whether a project was installed, or null when the socket was handed over. */
+    private fun handleClient(socket: LocalSocket): Boolean? {
         socket.soTimeout = SOCKET_TIMEOUT_MS
 
         return try {
@@ -86,11 +91,15 @@ internal class RemixDeployServer(
                 require(length in 1..16384)
                 val bytes = ByteArray(length)
                 input.readFully(bytes)
-                com.fainthit.remix.core.management.ManagementRuntime.configure(
+                ManagementRuntime.configure(
                     context.applicationContext, JSONObject(String(bytes, Charsets.UTF_8)),
                 )
                 writeResponse(output, JSONObject().put("ok", true))
                 return false
+            }
+            if (magic == MANAGEMENT_MAGIC) {
+                ManagementRuntime.open(context.applicationContext, socket)
+                return null
             }
             require(magic == PROTOCOL_MAGIC) { "Unsupported deploy protocol" }
             val size = input.readLong()
@@ -191,6 +200,7 @@ internal class RemixDeployServer(
         const val TAG = "RemixDeployServer"
         const val SOCKET_NAME = "remixapp-manager-v1"
         const val PROTOCOL_MAGIC = 0x524d5831
+        const val MANAGEMENT_MAGIC = 0x524d584d
         const val SOCKET_TIMEOUT_MS = 60_000
         // ponytail: Bounds cache/disk use; raise with the manager limit if real packages exceed it.
         const val MAX_PACKAGE_BYTES = 512L * 1024 * 1024

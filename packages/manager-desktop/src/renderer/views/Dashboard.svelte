@@ -249,7 +249,7 @@
                     >{deviceName(d)}</button
                   >
                   <div class="sub small">
-                    {d.deviceId}
+                    {d.deviceId}{d.serial ? " · USB" : ""}
                   </div>
                 </header>
                 <div
@@ -379,12 +379,12 @@
       <h2>
         {store.connected
           ? "등록한 기기의 신호를 기다리고 있습니다"
-          : "브로커에 연결해 주세요"}
+          : "연결된 기기가 없습니다"}
       </h2>
       {#if store.settings?.role === "admin"}<p>
           {store.connected
             ? "ADB · 배포에서 QR로 설치하거나 USB로 기기를 등록하세요."
-            : "설정에서 MQTT 브로커 주소와 사이트 ID를 확인하세요."}
+            : "Host를 설치한 기기를 USB로 연결하면 바로 제어할 수 있습니다. 무선으로 제어하려면 설정에서 MQTT 브로커에 연결하세요."}
         </p>
         <button
           class="primary"

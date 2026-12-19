@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     ID_PATTERN,
+    usbDeviceId,
     type AdbDevice,
     type AdbDeviceInfo,
     type OperationResult,
@@ -9,7 +10,7 @@
   import QrCode from "@lucide/svelte/icons/qr-code";
   import Cable from "@lucide/svelte/icons/cable";
   import Badge from "../components/Badge.svelte";
-  import { errorText } from "../lib/format";
+  import { errorText, USB } from "../lib/format";
   import { api, store } from "../lib/store.svelte";
 
   let qr = $state(false);
@@ -96,9 +97,8 @@
       document.querySelector("#provision")?.scrollIntoView({ block: "start" });
       document.querySelector<HTMLInputElement>("#provision input")?.focus();
     });
-    const base = device.serial.replace(/[^A-Za-z0-9._-]/g, "-").toLowerCase();
     form = {
-      deviceId: base,
+      deviceId: usbDeviceId(device.serial),
       groupId: "",
       deviceName: device.model ?? device.serial,
       username: "",
@@ -208,6 +208,10 @@
             {@const detail = info[device.serial]}
             {@const job = store.jobs[device.serial]}
             {@const ready = device.state === "device"}
+            {@const usb = store.snapshot.usb[device.serial]}
+            {@const managed = store.snapshot.devices.find(
+              (d) => d.serial === device.serial,
+            )}
             <article>
               <header class="row">
                 {#if store.adb.devices.length > 1}
@@ -261,7 +265,14 @@
                   {#if job.error}<div class="tone-bad">{job.error}</div>{/if}
                 {/if}
               </div>
+              {#if ready && usb}<div class="small sub">{USB[usb]}</div>{/if}
               <div class="row actions">
+                <button
+                  class="small"
+                  disabled={usb !== "connected" || !managed}
+                  onclick={() => managed && store.open(managed.deviceId)}
+                  >제어</button
+                >
                 <button
                   class="small"
                   disabled={!ready || inspecting === device.serial}

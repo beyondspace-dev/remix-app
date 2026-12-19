@@ -23,6 +23,8 @@ import {
   type LogEntry,
   type Readiness,
   type Snapshot,
+  type UsbState,
+  usbDeviceId,
 } from "./protocol.js";
 
 export interface BrokerConnection {
@@ -34,7 +36,21 @@ export interface BrokerConnection {
   heartbeatStaleMs: number;
 }
 
-type DeviceRecord = Omit<DeviceView, "readiness">;
+type DeviceRecord = Omit<DeviceView, "readiness" | "serial">;
+
+interface UsbLink {
+  state: UsbState;
+  record?: DeviceRecord;
+  /** Registration stored on the device. */
+  hello?: unknown;
+  send?: (topic: string, data: unknown) => void;
+}
+
+interface Target {
+  record: DeviceRecord;
+  serial?: string;
+  send?: UsbLink["send"];
+}
 
 const MAX_PAYLOAD_BYTES = 512 * 1024;
 const MAX_DEVICES = 1000;
@@ -58,7 +74,9 @@ export class BrokerService extends EventEmitter<{
   #client?: MqttClient;
   #connection?: BrokerConnection;
   #status: BrokerStatus = { state: "disconnected" };
+  #siteId = "default";
   #devices = new Map<string, DeviceRecord>();
+  #usb = new Map<string, UsbLink>();
   #history: CommandRecord[] = [];
   #timeouts = new Map<string, NodeJS.Timeout>();
   #reconnectTimer?: NodeJS.Timeout;
@@ -68,26 +86,101 @@ export class BrokerService extends EventEmitter<{
   #pendingLogs: LogEntry[] = [];
   #logSeq = 0;
 
+  set siteId(siteId: string) {
+    this.#siteId = siteId;
+    for (const [serial, link] of this.#usb) this.#identify(serial, link);
+    this.#scheduleEmit();
+  }
+
   connect(connection: BrokerConnection): void {
     this.disconnect();
     this.#connection = connection;
-    this.#tick = setInterval(() => this.#scheduleEmit(), 1000);
+    this.siteId = connection.siteId;
+    this.#updateTick();
     this.#open();
   }
 
   disconnect(): void {
     clearTimeout(this.#reconnectTimer);
-    clearInterval(this.#tick);
     this.#connection = undefined;
+    this.#updateTick();
     this.#closeClient();
     clearTimeout(this.#logTimer);
     this.#logTimer = undefined;
     this.#pendingLogs = [];
     this.#devices.clear();
-    this.#history = [];
-    for (const timer of this.#timeouts.values()) clearTimeout(timer);
-    this.#timeouts.clear();
+    const remaining = this.#targets();
+    this.#history = this.#history.filter((record) => {
+      if (remaining.has(record.deviceId)) return true;
+      clearTimeout(this.#timeouts.get(record.id));
+      this.#timeouts.delete(record.id);
+      return false;
+    });
     this.#setStatus({ state: "disconnected" });
+  }
+
+  setUsb(serial: string, state: UsbState, send?: UsbLink["send"]): void {
+    const link = this.#usb.get(serial);
+    if (link?.record) {
+      link.record.online = false;
+      delete link.record.lastHeartbeatAt;
+    }
+    this.#usb.set(serial, { ...link, state, send });
+    this.#updateTick();
+    this.#scheduleEmit();
+  }
+
+  removeUsb(serial: string): void {
+    this.#usb.delete(serial);
+    this.#updateTick();
+    this.#scheduleEmit();
+  }
+
+  receiveUsb(serial: string, topic: string, data: unknown): void {
+    const link = this.#usb.get(serial);
+    if (!link) return;
+    if (topic === "hello") {
+      link.hello = data;
+      this.#identify(serial, link);
+      this.#scheduleEmit();
+    } else if (link.record) this.#apply(link.record, topic, data, false);
+  }
+
+  /** Uses the registered ID only when it belongs to this site and is not taken. */
+  #identify(serial: string, link: UsbLink): void {
+    const { hello } = link;
+    if (!isRecord(hello)) return;
+    const taken = [...this.#usb.values()].some(
+      (other) => other !== link && other.record?.deviceId === hello.deviceId,
+    );
+    const deviceId =
+      hello.siteId === this.#siteId &&
+      typeof hello.deviceId === "string" &&
+      ID_PATTERN.test(hello.deviceId) &&
+      !taken
+        ? hello.deviceId
+        : usbDeviceId(serial);
+    link.record = { ...(link.record ?? emptyRecord(deviceId)), deviceId };
+  }
+
+  /** A connected USB link takes precedence over the same device on the broker. */
+  #targets(): Map<string, Target> {
+    const targets = new Map<string, Target>(
+      [...this.#devices].map(([id, record]) => [id, { record }]),
+    );
+    for (const [serial, { record, send }] of this.#usb) {
+      if (!record) continue;
+      if (send || !targets.get(record.deviceId)?.record.online)
+        targets.set(record.deviceId, { record, serial, send });
+    }
+    return targets;
+  }
+
+  #updateTick(): void {
+    if (!this.#connection && this.#usb.size === 0) {
+      clearInterval(this.#tick);
+      this.#tick = undefined;
+    } else this.#tick ??= setInterval(() => this.#scheduleEmit(), 1000);
   }
 
   snapshot(): Snapshot {
@@ -95,11 +188,15 @@ export class BrokerService extends EventEmitter<{
     return {
       now,
       broker: this.#status,
-      siteId: this.#connection?.siteId ?? "",
-      devices: [...this.#devices.values()]
-        .map((device) => ({
-          ...device,
-          readiness: this.#readiness(device, now),
+      usb: Object.fromEntries(
+        [...this.#usb].map(([serial, { state }]) => [serial, state]),
+      ),
+      siteId: this.#siteId,
+      devices: [...this.#targets().values()]
+        .map(({ record, serial }) => ({
+          ...record,
+          serial,
+          readiness: this.#readiness(record, now),
         }))
         .sort((a, b) => a.deviceId.localeCompare(b.deviceId)),
       history: this.#history,
@@ -113,9 +210,9 @@ export class BrokerService extends EventEmitter<{
     if (targets.length === 0)
       throw new Error("명령을 보낼 대상 장치가 없습니다.");
     const batchId = randomUUID();
-    const results = targets.map(({ deviceId, record }) =>
-      record
-        ? this.#sendOne(batchId, record, request)
+    const results = targets.map(({ deviceId, target }) =>
+      target
+        ? this.#sendOne(batchId, target, request)
         : { deviceId, ok: false, reason: "알 수 없는 장치" },
     );
     this.#scheduleEmit();
@@ -124,22 +221,23 @@ export class BrokerService extends EventEmitter<{
 
   #resolveTargets(
     request: CommandRequest,
-  ): { deviceId: string; record?: DeviceRecord }[] {
+  ): { deviceId: string; target?: Target }[] {
+    const targets = this.#targets();
     if (request.target.kind === "group") {
       const groupId = request.target.groupId;
-      return [...this.#devices.values()]
-        .filter((device) => device.device.groupId === groupId)
-        .map((record) => ({ deviceId: record.deviceId, record }));
+      return [...targets]
+        .filter(([, { record }]) => record.device.groupId === groupId)
+        .map(([deviceId, target]) => ({ deviceId, target }));
     }
     return [...new Set(request.target.deviceIds)].map((deviceId) => ({
       deviceId,
-      record: this.#devices.get(deviceId),
+      target: targets.get(deviceId),
     }));
   }
 
   #sendOne(
     batchId: string,
-    device: DeviceRecord,
+    { record: device, serial, send }: Target,
     request: CommandRequest,
   ): DispatchResult {
     const skip = (reason: string): DispatchResult => {
@@ -161,7 +259,7 @@ export class BrokerService extends EventEmitter<{
     const argError = validateArgs(spec, request.args);
     if (argError) return skip(argError);
     const client = this.#client;
-    if (!client?.connected || this.#status.state !== "connected")
+    if (!serial && (!client?.connected || this.#status.state !== "connected"))
       return skip("브로커에 연결되어 있지 않습니다.");
     const readiness = this.#readiness(device, Date.now());
     if (readiness !== "ready") return skip(READINESS_REASON[readiness]);
@@ -191,19 +289,21 @@ export class BrokerService extends EventEmitter<{
       issuedAt,
       status: "pending",
     });
-    const topic = `${this.#base(device.deviceId)}/commands/${commandTopic(request.channel, request.type)}`;
-    client.publish(
-      topic,
-      JSON.stringify(payload),
-      { qos: 1, retain: false },
-      (error) => {
-        if (error)
-          this.#complete(id, device.deviceId, {
-            status: "error",
-            error: error.message,
-          });
-      },
-    );
+    const topic = commandTopic(request.channel, request.type);
+    if (send) send(topic, payload);
+    else
+      client!.publish(
+        `${this.#base(device.deviceId)}/commands/${topic}`,
+        JSON.stringify(payload),
+        { qos: 1, retain: false },
+        (error) => {
+          if (error)
+            this.#complete(id, device.deviceId, {
+              status: "error",
+              error: error.message,
+            });
+        },
+      );
     this.#timeouts.set(
       id,
       setTimeout(
@@ -381,6 +481,21 @@ export class BrokerService extends EventEmitter<{
 
     const device = this.#device(deviceId);
     if (!device) return;
+    if (
+      (sub === "logs" || sub === "events") &&
+      this.#targets().get(deviceId)?.send
+    )
+      return;
+    this.#apply(device, sub, data, retained);
+  }
+
+  #apply(
+    device: DeviceRecord,
+    sub: string,
+    data: unknown,
+    retained: boolean,
+  ): void {
+    const { deviceId } = device;
     const now = Date.now();
     if (!retained) device.lastSeenAt = now;
 
@@ -446,14 +561,7 @@ export class BrokerService extends EventEmitter<{
     const existing = this.#devices.get(deviceId);
     if (existing) return existing;
     if (this.#devices.size >= MAX_DEVICES) return undefined;
-    const created: DeviceRecord = {
-      deviceId,
-      online: false,
-      device: {},
-      runtime: {},
-      project: null,
-      capabilities: [],
-    };
+    const created = emptyRecord(deviceId);
     this.#devices.set(deviceId, created);
     return created;
   }
@@ -523,6 +631,17 @@ const READINESS_REASON: Record<Exclude<Readiness, "ready">, string> = {
   stale: "하트비트가 만료되었습니다.",
   bootMismatch: "부트 ID가 일치하지 않습니다.",
 };
+
+function emptyRecord(deviceId: string): DeviceRecord {
+  return {
+    deviceId,
+    online: false,
+    device: {},
+    runtime: {},
+    project: null,
+    capabilities: [],
+  };
+}
 
 function stringOrUndefined(value: unknown): string | undefined {
   return typeof value === "string" && value.length <= 256 ? value : undefined;

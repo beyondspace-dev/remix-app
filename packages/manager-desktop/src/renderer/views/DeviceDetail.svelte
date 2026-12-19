@@ -211,6 +211,7 @@
 
   const deviceFields = $derived([
     ["기기 이름", str(device.device.deviceName)],
+    ["연결 방식", device.serial ? `USB (${device.serial})` : "브로커"],
     ["테마", store.themeName(device)],
     ["등록 그룹 ID", str(device.device.groupId)],
     [
@@ -352,7 +353,7 @@
               <dt>연결</dt>
               <dd>{readiness.label}</dd>
               <dd class="sub small">
-                하트비트 {ago(device.lastHeartbeatAt, store.snapshot.now)}
+                {device.serial ? "USB" : "브로커"} · 하트비트 {ago(device.lastHeartbeatAt, store.snapshot.now)}
               </dd>
             </div>
             <div>

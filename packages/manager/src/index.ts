@@ -27,6 +27,7 @@ export {
   type DeployProgress,
   type DeployProjectOptions,
 } from "./deploy.js";
+export { UsbLinks } from "./usb.js";
 export {
   deployProjectPackageLegacy,
   type DeployProjectPackageLegacyOptions,

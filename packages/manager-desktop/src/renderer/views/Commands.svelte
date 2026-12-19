@@ -201,7 +201,7 @@
           <CommandForm
             spec={selected.spec}
             submitLabel="{readyCount}대에 전송"
-            disabled={!target || !readyCount || sending || !store.connected}
+            disabled={!target || !readyCount || sending}
             onsubmit={submit}
           />
         {/key}

@@ -200,6 +200,7 @@ Usage:
   remix-cli command <type> [--project] [--args <json>] (--device <id> | --group <group>)
   remix-cli reset (--device <id> | --group <group>)
   Remote commands use REMIX_BROKER, REMIX_SITE, REMIX_USERNAME and REMIX_PASSWORD.
+  Without REMIX_BROKER they use devices connected over USB.
   remix-cli deploy [--cwd <path>] [--device <serial>] [--no-build] [--legacy]
   remix-cli dev [--cwd <path>] [--host [host]] [--port <port>] [--open]
 `)

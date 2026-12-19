@@ -4,6 +4,7 @@ import {
   type CommandStatus,
   type DeviceView,
   type Readiness,
+  type UsbState,
 } from "../../shared/protocol";
 
 export type Tone = "ok" | "warn" | "bad" | "info" | "muted";
@@ -21,6 +22,13 @@ export const BROKER: Record<BrokerState, { label: string; tone: Tone }> = {
   reconnecting: { label: "재연결 중", tone: "warn" },
   disconnected: { label: "연결 안 됨", tone: "muted" },
   error: { label: "오류", tone: "bad" },
+};
+
+export const USB: Record<UsbState, string> = {
+  connecting: "USB 제어 연결 중",
+  connected: "USB 제어 가능",
+  closed: "Host 앱이 실행되면 USB로 제어할 수 있습니다.",
+  outdated: "Host를 업데이트하면 USB로 제어할 수 있습니다.",
 };
 
 export function commandStatus(status: CommandStatus): {

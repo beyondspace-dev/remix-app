@@ -15,6 +15,8 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { UsbLinks } from "@remixapp/manager/usb";
+
 import {
   commandTopic,
   COMMAND_TYPE_PATTERN,
@@ -42,6 +44,7 @@ const settings = new SettingsStore();
 const iconPath = path.join(__dirname, "renderer", "icon.png");
 const broker = new BrokerService();
 const adb = new AdbService(() => settings.data.adbPath);
+const usb = new UsbLinks(broker);
 let mainWindow: BrowserWindow | undefined;
 let tray: Tray | undefined;
 let quitting = false;
@@ -75,6 +78,7 @@ app.whenReady().then(async () => {
   );
   session.defaultSession.setPermissionCheckHandler(() => false);
   const hasSettings = settings.load();
+  broker.siteId = settings.data.broker.siteId;
   try {
     database = new DatabaseSync(
       path.join(app.getPath("userData"), "events.sqlite"),
@@ -125,7 +129,10 @@ app.whenReady().then(async () => {
     ]),
   );
   tray.on("click", showManager);
-  adb.on("status", (status) => emit("adb", status));
+  adb.on("status", (status) => {
+    emit("adb", status);
+    usb.update(status.devices);
+  });
   adb.on("job", (job) => emit("adb-job", job));
   if (role === "admin") adb.start();
   if (hasSettings) connectBroker();
@@ -140,6 +147,7 @@ app.on("before-quit", () => {
   database = undefined;
   broker.disconnect();
   adb.stop();
+  usb.stop();
 });
 
 function createMenu(): void {
@@ -297,6 +305,7 @@ function registerIpc(): void {
     ) {
       const connected = broker.snapshot().broker.state !== "disconnected";
       broker.disconnect();
+      broker.siteId = settings.data.broker.siteId;
       if (connected) {
         const outcome = connectBroker();
         if (!outcome.ok) throw Error(outcome.error);
@@ -486,8 +495,17 @@ async function exportReport(): Promise<void> {
     siteId: snapshot.siteId,
     broker: snapshot.broker.state,
     devices: snapshot.devices.map(
-      ({ deviceId, online, readiness, device, runtime, lastHeartbeatAt }) => ({
+      ({
         deviceId,
+        serial,
+        online,
+        readiness,
+        device,
+        runtime,
+        lastHeartbeatAt,
+      }) => ({
+        deviceId,
+        serial,
         online,
         readiness,
         lastHeartbeatAt,
