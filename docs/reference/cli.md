@@ -26,7 +26,9 @@ npm run deploy
 
 ## 현장 기기 조회와 명령
 
-[기기를 등록](../guides/management.md)하고 환경 변수 `REMIX_BROKER`, `REMIX_SITE`를 지정합니다. 인증 시 mqtts 주소와 `REMIX_USERNAME`, `REMIX_PASSWORD`를 사용합니다. 비밀번호는 명령 기록이나 소스에 남기지 마세요.
+USB로 연결한 기기는 등록하거나 환경 변수를 지정하지 않아도 바로 사용할 수 있습니다. 기기 ID는 `remix-cli devices`로 확인합니다. `REMIX_BROKER`를 지정하면 USB 대신 브로커로 연결된 기기를 사용합니다.
+
+무선으로 사용하려면 [기기를 등록](../guides/management.md)하고 환경 변수 `REMIX_BROKER`, `REMIX_SITE`를 지정합니다. 인증 시 mqtts 주소와 `REMIX_USERNAME`, `REMIX_PASSWORD`를 사용합니다. 비밀번호는 명령 기록이나 소스에 남기지 마세요.
 
 ```powershell
 $env:REMIX_BROKER = "mqtts://broker.example.com:8883"
@@ -58,6 +60,19 @@ remix-cli dev [--cwd <path>] [--host [host]] [--port <port>] [--open]
 ```sh
 remix-cli dev --host 0.0.0.0 --port 5173 --open
 ```
+
+### 화면 끄고 켜기
+
+**기기 조작 → 화면**에서 **끔**과 **켬**을 누르면 기기 화면을 껐다 켤 때의 동작을 확인할 수 있습니다. 프로젝트는 실제 기기와 같은 순서로 다음 신호를 받습니다.
+
+| 동작 | 순서                                                                                                                                                                          |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 끔   | `project:lifecycle`의 `paused` → `visibilitychange`(`document.hidden`이 `true`) → `device:status:screen`의 `interactive: false`                                                |
+| 켬   | `device:status:screen`의 `interactive: true` → `project:lifecycle`의 `resumed` → `visibilitychange`(`document.hidden`이 `false`) → `device:status:screen`의 `interactive: true` |
+
+- 꺼져 있는 동안 미리보기는 어둡게 보이고 터치와 기기 버튼을 받지 않습니다. `requestAnimationFrame`은 멈추고 `context.device.camera`는 카메라를 놓습니다.
+- 프로젝트나 규칙이 `device.screen.wake`를 실행하면 **켬**으로 바뀝니다. `keepAwake()`로 유지하는 동안 **끔**을 누르면 잠시 후 다시 켜집니다.
+- 타이머, CSS 애니메이션과 영상은 실제 기기와 달리 느려지거나 멈추지 않습니다.
 
 개발 Host는 실제 Android 기기와 완전히 같지 않습니다. UI와 context 호출 흐름은 브라우저에서 빠르게 확인하고, kiosk, hardware key, 실제 밝기·볼륨·진동과 native lifecycle은 Android Host에서 검증하세요.
 

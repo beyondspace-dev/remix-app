@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { REMIX_CREATE_SCOPE } from "@remixapp/sdk";
 import {
   EventBus,
   SubscriptionScope,
@@ -48,6 +49,7 @@ function setup({ mounted = true } = {}) {
       manager: {
         commands: {
           register(type, command) {
+            if (commands.has(type)) throw Error("duplicate command");
             commands.set(type, command);
             return () => commands.delete(type);
           },
@@ -414,4 +416,98 @@ test("flows end with the project", async () => {
   assert.deepEqual(updates.at(-1).flows, []);
   assert.throws(() => guarded.flow("late", { a: {} }), { name: "AbortError" });
   await subscriptions.clear();
+});
+
+test("releasing a component scope ends everything it started", async () => {
+  const env = setup();
+  const { context, events, holds, sessionListeners, commands } = env;
+  const seen = [];
+  const { scope, release } = context[REMIX_CREATE_SCOPE]();
+  const other = context[REMIX_CREATE_SCOPE]();
+  assert.equal("flow" in scope, false);
+  scope.lifecycle.setTimeout(() => seen.push("timer"), 10);
+  other.scope.lifecycle.setTimeout(() => seen.push("other"), 10);
+  scope.events.on("project:lifecycle", () => seen.push("event"));
+  scope.session.on("reset", () => undefined);
+  scope.manager.commands.register("hint", { handler() {} });
+  scope.device.screen.keepAwake();
+  await scope.device.screen.setBrightness(0.2);
+  await scope.device.vibration.play({});
+  assert.equal(env.brightness(), 0.2);
+  assert.equal(holds.at(-1), true);
+
+  release();
+  release();
+  events.emit("project:lifecycle", { state: "resumed" });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(seen, ["other"]);
+  assert.equal(sessionListeners.size, 0);
+  assert.equal(commands.has("hint"), false);
+  assert.equal(holds.at(-1), false);
+  assert.equal(env.brightness(), 0.8);
+  assert.equal(env.calls.at(-1)[0], "vibrate.stop");
+  await assert.rejects(scope.mqtt.publish("main", "t", "p"), {
+    name: "AbortError",
+    message: /component was destroyed/,
+  });
+  scope.manager.commands.register("late", { handler() {} });
+  assert.equal(commands.has("late"), false);
+  await other.scope.mqtt.publish("main", "t", "p");
+});
+
+test("a new component takes over the commands of the previous one", () => {
+  const { context, commands } = setup();
+  const command = { handler() {} };
+  const first = context[REMIX_CREATE_SCOPE]();
+  const second = context[REMIX_CREATE_SCOPE]();
+  const unregister = first.scope.manager.commands.register("hint", command);
+  second.scope.manager.commands.register("hint", command);
+  first.release();
+  unregister();
+  assert.equal(commands.get("hint"), command);
+  second.release();
+  assert.equal(commands.has("hint"), false);
+
+  context.manager.commands.register("fixed", command);
+  const third = context[REMIX_CREATE_SCOPE]();
+  assert.throws(
+    () => third.scope.manager.commands.register("fixed", command),
+    /duplicate/,
+  );
+  third.release();
+  assert.equal(commands.has("fixed"), true);
+});
+
+test("components and flows share the brightness", async () => {
+  const { context, brightness } = setup();
+  const flow = context.flow("story", {
+    off: {},
+    on: { enter: (scope) => scope.device.screen.setBrightness(0.4) },
+  });
+  flow.go("on");
+  const { scope, release } = context[REMIX_CREATE_SCOPE]();
+  scope.device.screen.setBrightness(0.1);
+  await settle();
+  assert.equal(brightness(), 0.1);
+  release();
+  await settle();
+  assert.equal(brightness(), 0.4);
+  flow.go("off");
+  await settle();
+  assert.equal(brightness(), 0.8);
+});
+
+test("component scopes end with the project", async () => {
+  const { context, subscriptions, holds } = setup();
+  const { scope } = context[REMIX_CREATE_SCOPE]();
+  scope.device.screen.keepAwake();
+  subscriptions.abort();
+  assert.equal(scope.lifecycle.signal.aborted, true);
+  await settle();
+  assert.equal(holds.at(-1), false);
+  const late = context[REMIX_CREATE_SCOPE]();
+  assert.equal(late.scope.lifecycle.signal.aborted, true);
+  await assert.rejects(late.scope.mqtt.publish("main", "t", "p"), {
+    name: "AbortError",
+  });
 });

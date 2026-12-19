@@ -2,6 +2,11 @@ import { untrack } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
 import type { RemixFlow } from "./flow.js";
 
+export {
+  componentScope,
+  type RemixComponentScope,
+} from "./component-scope.svelte.js";
+
 /**
  * Makes `current` reactive in Svelte 5 templates, `$derived` and `$effect`.
  */

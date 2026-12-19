@@ -130,6 +130,13 @@ function validateRemixConfig(value: unknown, cwd: string): RemixConfig {
       fail('remix config field "screen.autoBrightness" must be a boolean');
     }
 
+    if (
+      runtimeValue.screen.blockSystemBars !== undefined &&
+      typeof runtimeValue.screen.blockSystemBars !== "boolean"
+    ) {
+      fail('remix config field "screen.blockSystemBars" must be a boolean');
+    }
+
     const { designWidth } = runtimeValue.screen;
     if (
       designWidth !== undefined &&

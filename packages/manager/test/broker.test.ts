@@ -8,6 +8,8 @@ import {
   sanitizeCapabilities,
   validateArgs,
   channelOf,
+  historyArgs,
+  HOST_COMMANDS,
 } from "../src/protocol.js";
 
 test("advertised capabilities stay on project channel", () => {
@@ -28,6 +30,15 @@ test("advertised capabilities stay on project channel", () => {
   assert.ok(validateArgs(spec, { n: 0 }));
   assert.ok(validateArgs(spec, { n: 1.5 }));
   assert.equal(validateArgs(spec, { n: 1 }), null);
+});
+
+test("admin PIN accepts only 4 to 12 digits and stays out of the history", () => {
+  const spec = HOST_COMMANDS.find((c) => c.type === "device.adminPin.set")!;
+  for (const pin of ["", "123", "1234567890123", "12a4", 1234, undefined])
+    assert.ok(validateArgs(spec, { pin }), String(pin));
+  for (const pin of ["0000", "123456789012"])
+    assert.equal(validateArgs(spec, { pin }), null);
+  assert.deepEqual(historyArgs(spec.type, { pin: "0000" }), {});
 });
 
 test("unknown devices or groups never enqueue offline commands", () => {
@@ -58,6 +69,8 @@ test("admin operations require a separate MQTT grant and project names cannot ch
     "project.rollback",
     "project.constants.set",
     "project.reload",
+    "device.adminPin.set",
+    "device.adminPin.clear",
   ]) {
     assert.equal(commandTopic("host", type), "admin");
     assert.equal(commandTopic("project", type), "project");

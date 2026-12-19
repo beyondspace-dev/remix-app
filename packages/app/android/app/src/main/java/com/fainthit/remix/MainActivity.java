@@ -5,6 +5,8 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.ViewGroup;
+import android.webkit.WebView;
 
 import com.fainthit.remix.core.RemixCorePlugin;
 import com.getcapacitor.BridgeActivity;
@@ -27,6 +29,25 @@ public class MainActivity extends BridgeActivity {
                 return bitmap;
             }
         });
+    }
+
+    /**
+     * Destroys the WebView together with its Activity. Capacitor does so in
+     * {@code onDetachedFromWindow}, which Android skips for {@code recreate()},
+     * and the previous project would keep running.
+     */
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        if (getBridge() == null) {
+            return;
+        }
+
+        WebView webView = getBridge().getWebView();
+        if (webView.getParent() instanceof ViewGroup) {
+            ((ViewGroup) webView.getParent()).removeView(webView);
+        }
+        webView.destroy();
     }
 
     @Override

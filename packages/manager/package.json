@@ -8,6 +8,7 @@
   "exports": {
     "./protocol": "./src/protocol.ts",
     "./broker": "./src/broker.ts",
+    "./usb": "./src/usb.ts",
     ".": {
       "types": "./src/index.ts",
       "import": "./src/index.ts"

@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
+import { resolveAdb, UsbLinks, watchDevices } from "@remixapp/manager";
 import { BrokerService } from "@remixapp/manager/broker";
 import { ID_PATTERN, isRecord } from "@remixapp/manager/protocol";
 import { RemixCliError } from "./errors.js";
@@ -25,16 +26,16 @@ export async function monitor(command: string, args: string[]) {
   const siteId = process.env.REMIX_SITE ?? "default";
   const username = process.env.REMIX_USERNAME ?? "";
   const password = process.env.REMIX_PASSWORD;
-  if (!url || !ID_PATTERN.test(siteId))
-    throw new RemixCliError("Set REMIX_BROKER and REMIX_SITE");
-  const brokerUrl = new URL(url);
+  if (!ID_PATTERN.test(siteId)) throw new RemixCliError("Invalid REMIX_SITE");
+  const brokerUrl = url ? new URL(url) : undefined;
   if (
-    !["mqtts:", "mqtt:"].includes(brokerUrl.protocol) ||
+    brokerUrl &&
+    (!["mqtts:", "mqtt:"].includes(brokerUrl.protocol) ||
     brokerUrl.username ||
     brokerUrl.password ||
     brokerUrl.search ||
     brokerUrl.hash ||
-    ((username || password) && brokerUrl.protocol !== "mqtts:")
+    ((username || password) && brokerUrl.protocol !== "mqtts:"))
   )
     throw new RemixCliError(
       "Invalid broker. Use MQTT with TLS for authentication.",
@@ -43,6 +44,7 @@ export async function monitor(command: string, args: string[]) {
   if (!isRecord(params))
     throw new RemixCliError("--args must be a JSON object");
   const service = new BrokerService();
+  const usb = new AbortController();
   const selected = () =>
     service
       .snapshot()
@@ -57,26 +59,32 @@ export async function monitor(command: string, args: string[]) {
   };
   process.once("SIGINT", stop);
   try {
-    service.connect({
-      url,
-      siteId,
-      username,
-      password,
-      clientId: "",
-      heartbeatStaleMs: 15000,
-    });
-    const deadline = Date.now() + 15000;
-    while (
-      !stopped &&
-      service.snapshot().broker.state !== "connected" &&
-      Date.now() < deadline
-    )
-      await delay(100);
-    if (stopped) return;
-    if (service.snapshot().broker.state !== "connected")
-      throw new RemixCliError(
-        service.snapshot().broker.error ?? "Broker unavailable",
-      );
+    if (url) {
+      service.connect({
+        url,
+        siteId,
+        username,
+        password,
+        clientId: "",
+        heartbeatStaleMs: 15000,
+      });
+      const deadline = Date.now() + 15000;
+      while (
+        !stopped &&
+        service.snapshot().broker.state !== "connected" &&
+        Date.now() < deadline
+      )
+        await delay(100);
+      if (stopped) return;
+      if (service.snapshot().broker.state !== "connected")
+        throw new RemixCliError(
+          service.snapshot().broker.error ?? "Broker unavailable",
+        );
+    } else {
+      service.siteId = siteId;
+      await watchUsb(service, usb.signal);
+      if (stopped) return;
+    }
     // Observe a full heartbeat interval to discover all members before fan-out.
     const discovery = Date.now() + 6000;
     // Allow one more pulse for online devices if the first heartbeat was missed.
@@ -144,6 +152,23 @@ export async function monitor(command: string, args: string[]) {
       process.exitCode = 1;
   } finally {
     process.removeListener("SIGINT", stop);
+    usb.abort();
     service.disconnect();
   }
+}
+
+/** Resolves once the first device list is known, then keeps the links current. */
+async function watchUsb(
+  service: BrokerService,
+  signal: AbortSignal,
+): Promise<void> {
+  const links = new UsbLinks(service);
+  signal.addEventListener("abort", () => links.stop(), { once: true });
+  const lists = watchDevices(resolveAdb(), { signal });
+  const first = await lists.next();
+  if (first.done) throw new RemixCliError("ADB device tracker stopped");
+  links.update(first.value);
+  void (async () => {
+    for await (const devices of lists) links.update(devices);
+  })().catch(() => links.stop());
 }

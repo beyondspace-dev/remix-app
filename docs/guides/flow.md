@@ -172,6 +172,8 @@ flow는 component 안이 아니라 이처럼 별도 module에서 한 번만 정�
 
 감싸지 않은 flow도 Svelte store 규칙을 따르므로 `$story`나 `fromStore(story)`로 읽을 수 있습니다.
 
+단계가 아니라 component가 화면에 있는 동안만 필요한 작업은 [Svelte component의 scope](svelte-scope.md)로 정리합니다.
+
 ## reset
 
 프로젝트를 reset하면 모든 flow가 끝나고 처음 상태부터 다시 시작합니다. 앱이 다시 켜진 뒤 이어서 진행해야 하면 상태를 직접 저장합니다.
@@ -190,6 +192,7 @@ story.subscribe((state) => context.storage.project.set("story", state));
 ## 관련 문서
 
 - [RemixAppContext](../reference/context.md)
+- [Svelte component의 scope](svelte-scope.md)
 - [프로젝트 lifecycle](../concepts/lifecycle.md)
 - [Host panel](host-panel.md)
 - [Desktop Manager와 현장 운영](management.md)

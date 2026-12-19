@@ -59,16 +59,17 @@ export default defineConfig({
 
 ## screen
 
-| 필드             | 타입                     | 설명                                                                                                                 |
-| ---------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `keepOn`         | `boolean`                | 프로젝트 실행 중 화면을 켜진 상태로 유지하도록 요청합니다.                                                           |
-| `autoBrightness` | `boolean`                | Android 자동 밝기를 사용할지 지정합니다. 지정하지 않으면 Host는 결정적인 밝기 동작을 위해 기본적으로 비활성화합니다. |
-| `immersive`      | `boolean`                | immersive mode를 요청합니다.                                                                                         |
-| `hideSystemBars` | `boolean`                | Android system bar 숨김을 요청합니다.                                                                                |
-| `orientation`    | `RemixScreenOrientation` | 프로젝트 실행 중 화면 방향 정책입니다.                                                                               |
-| `designWidth`    | `number`                 | 프로젝트를 디자인한 화면 너비입니다. 아래 [screen.designWidth](#screendesignwidth)를 참고하세요.                     |
-| `timeout`        | `number`                 | 화면 꺼짐 시간 요청값이며 단위는 ms입니다. 기기 정책에 따라 Host가 보정하거나 무시할 수 있습니다.                    |
-| `keyboard`       | `object`                 | soft keyboard의 layout 및 초기 표시 상태입니다.                                                                      |
+| 필드              | 타입                     | 설명                                                                                                                                                 |
+| ----------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `keepOn`          | `boolean`                | 프로젝트 실행 중 화면을 켜진 상태로 유지하도록 요청합니다.                                                                                           |
+| `autoBrightness`  | `boolean`                | Android 자동 밝기를 사용할지 지정합니다. 지정하지 않으면 Host는 결정적인 밝기 동작을 위해 기본적으로 비활성화합니다.                                 |
+| `immersive`       | `boolean`                | immersive mode를 요청합니다.                                                                                                                         |
+| `hideSystemBars`  | `boolean`                | Android system bar 숨김을 요청합니다.                                                                                                                |
+| `blockSystemBars` | `boolean`                | 화면 가장자리를 쓸어도 system bar가 나타나지 않게 합니다. 기본값은 `true`입니다. 아래 [screen.blockSystemBars](#screenblocksystembars)를 참고하세요. |
+| `orientation`     | `RemixScreenOrientation` | 프로젝트 실행 중 화면 방향 정책입니다.                                                                                                               |
+| `designWidth`     | `number`                 | 프로젝트를 디자인한 화면 너비입니다. 아래 [screen.designWidth](#screendesignwidth)를 참고하세요.                                                     |
+| `timeout`         | `number`                 | 화면 꺼짐 시간 요청값이며 단위는 ms입니다. 기기 정책에 따라 Host가 보정하거나 무시할 수 있습니다.                                                    |
+| `keyboard`        | `object`                 | soft keyboard의 layout 및 초기 표시 상태입니다.                                                                                                      |
 
 지원하는 `orientation` 값은 다음과 같습니다.
 
@@ -76,6 +77,23 @@ export default defineConfig({
 portrait | landscape | reversePortrait | reverseLandscape
 sensor | fullSensor | locked | unspecified
 ```
+
+### screen.blockSystemBars
+
+화면 위나 아래 가장자리를 쓸면 Android는 숨겨 둔 상태 표시줄과 내비게이션 버튼을 잠깐 보여 줍니다. 키오스크에서는 Host가 이를 바로 다시 숨깁니다. 쓸기 터치는 프로젝트에 그대로 전달됩니다.
+
+```ts
+screen: {
+  blockSystemBars: false,
+},
+```
+
+`false`로 지정하면 쓸었을 때 system bar가 몇 초 동안 나타납니다. 다음 조건을 모두 만족할 때만 작동합니다.
+
+- Android 12 이상입니다.
+- 키오스크 잠금이 실제로 걸려 있습니다. Device Owner가 아닌 기기에서는 작동하지 않습니다.
+- `immersive`와 `hideSystemBars`가 켜져 있습니다. 둘 다 생략하면 `kiosk` 값을 따릅니다.
+- 관리자 화면과 키보드가 열려 있지 않습니다.
 
 ### screen.designWidth
 

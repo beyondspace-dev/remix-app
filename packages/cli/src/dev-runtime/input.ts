@@ -1,4 +1,4 @@
-import type { RemixEventMap, RemixKey, RemixKeyEvent } from "@remixapp/sdk";
+import type { RemixKey, RemixKeyEvent } from "@remixapp/sdk";
 
 import type { DeviceState } from "./types.js";
 
@@ -7,13 +7,8 @@ export interface DevInputBridgeOptions {
   emitKey(event: RemixKeyEvent): void;
 }
 
-export interface DevLifecycleBridgeOptions {
-  emitLifecycle(event: RemixEventMap["project:lifecycle"]): void;
-}
-
 export interface DevControlBridgeOptions {
   emitKey(event: RemixKeyEvent): void;
-  emitLifecycle(event: RemixEventMap["project:lifecycle"]): void;
   resetProject(): void;
 }
 
@@ -84,36 +79,6 @@ export function installKeyboardBridge(
   return attach;
 }
 
-/** Returns a bridge that also has to be attached to every new project frame. */
-export function installLifecycleBridge(
-  options: DevLifecycleBridgeOptions,
-): DevWindowBridge {
-  const isActive = () =>
-    document.visibilityState === "visible" && document.hasFocus();
-  let active = isActive();
-
-  const update = () => {
-    window.setTimeout(() => {
-      if (active === isActive()) return;
-      active = !active;
-      options.emitLifecycle({ state: active ? "resumed" : "paused" });
-    });
-  };
-
-  const attach: DevWindowBridge = (target) => {
-    target.addEventListener("focus", update);
-    target.addEventListener("blur", update);
-  };
-  attach(window);
-  document.addEventListener("visibilitychange", update);
-
-  window.addEventListener("beforeunload", () => {
-    options.emitLifecycle({ state: "destroyed" });
-  });
-
-  return attach;
-}
-
 export function installDevControls(options: DevControlBridgeOptions): void {
   document
     .querySelectorAll<HTMLButtonElement>("[data-remix-key]")
@@ -122,16 +87,6 @@ export function installDevControls(options: DevControlBridgeOptions): void {
         const key = button.dataset.remixKey as RemixKey;
         options.emitKey({ key, action: "down" });
         options.emitKey({ key, action: "up" });
-      });
-    });
-
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-remix-lifecycle]")
-    .forEach((button) => {
-      button.addEventListener("click", () => {
-        const state = button.dataset
-          .remixLifecycle as RemixEventMap["project:lifecycle"]["state"];
-        options.emitLifecycle({ state });
       });
     });
 

@@ -61,6 +61,7 @@ class ManagerStore {
   snapshot = $state.raw<Snapshot>({
     now: Date.now(),
     broker: { state: "disconnected" },
+    usb: {},
     siteId: "",
     devices: [],
     history: [],

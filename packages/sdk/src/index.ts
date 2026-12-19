@@ -1,6 +1,7 @@
 export type * from "./services.js";
 export type * from "./flow.js";
-export { REMIX_CONTEXT_KEY } from "./context-key.js";
+export { REMIX_CONTEXT_KEY, REMIX_CREATE_SCOPE } from "./context-key.js";
+export type { RemixHostAppContext, RemixScopeHandle } from "./context-key.js";
 export type {
   RemixActionArgsMap,
   RemixActionCall,

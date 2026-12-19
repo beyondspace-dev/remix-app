@@ -66,7 +66,7 @@ importers:
   packages/cli:
     dependencies:
       '@remixapp/sdk':
-        specifier: 0.5.0
+        specifier: 0.6.0
         version: link:../sdk
       mqtt:
         specifier: ^5.14.1
@@ -82,7 +82,7 @@ importers:
         specifier: workspace:*
         version: link:../manager
       '@remixapp/runtime':
-        specifier: 0.5.0
+        specifier: 0.6.0
         version: link:../runtime
       '@types/node':
         specifier: ^24.0.0

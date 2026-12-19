@@ -7,6 +7,7 @@ import type {
   RemixEventMap,
 } from "@remixapp/sdk";
 import type { DevLog } from "./log.js";
+import type { DevScreen } from "./screen.js";
 import type { DevStatusContext } from "./status.js";
 
 export function resolveDevManifest(
@@ -125,6 +126,7 @@ export function installSimulator(
   events: EventBus,
   scope: SubscriptionScope,
   status: DevStatusContext,
+  screen: DevScreen,
   log: DevLog,
   invoke: (
     type: RemixActionType,
@@ -138,7 +140,6 @@ export function installSimulator(
   const connection = el<HTMLSelectElement>("connection");
   if (!connection.options.length)
     connection.append(...names.map((name) => new Option(name, name)));
-  let active = true;
   const scenarioKey = "remix:scenario:" + (manifest.projectId ?? manifest.name);
   type Step = { at: number; type: keyof RemixEventMap; payload: any };
   let steps: Step[] = JSON.parse(localStorage.getItem(scenarioKey) ?? "[]");
@@ -180,6 +181,11 @@ export function installSimulator(
         ...payload,
         payload: new Uint8Array(payload.payload),
       });
+    else if (type === "project:lifecycle" && payload.state === "paused")
+      screen.setActive(false);
+    else if (type === "project:lifecycle" && payload.state === "resumed")
+      screen.setActive(true);
+    else if (type === "device:status:screen") screen.setOn(payload.interactive);
     else events.emit(type, payload);
   }
   el("record").onclick = () => {
@@ -301,8 +307,6 @@ export function installSimulator(
     "mqtt:status",
   ] as const) {
     events.on(type, (payload: any) => {
-      if (type === "project:lifecycle")
-        active = payload.state === "mounted" || payload.state === "resumed";
       log(type, type === "mqtt:message" ? payload.topic : payload);
       if (recording && steps.length < 500)
         steps.push({
@@ -317,8 +321,8 @@ export function installSimulator(
       for (const rule of manifest.nativeEvents?.rules ?? []) {
         if (
           rule.on !== type ||
-          (rule.activityState === "inactive" && active) ||
-          (rule.activityState === "resumed" && !active) ||
+          (rule.activityState === "inactive" && screen.isActive()) ||
+          (rule.activityState === "resumed" && !screen.isActive()) ||
           !match(payload, rule.when)
         )
           continue;
@@ -327,7 +331,7 @@ export function installSimulator(
           for (const action of rule.actions) {
             while (
               action.executor === "webview" &&
-              !active &&
+              !screen.isActive() &&
               Date.now() < until &&
               !scope.lifecycle.signal.aborted
             )

@@ -57,6 +57,17 @@ test("checks the design width", async () => {
   }
 });
 
+test("checks the system bar block", async () => {
+  const { config } = await loadRemixConfig(
+    await project({ ...base, screen: { blockSystemBars: false } }),
+  );
+  assert.equal(config.screen?.blockSystemBars, false);
+  await rejects(
+    { ...base, screen: { blockSystemBars: "false" } },
+    /screen\.blockSystemBars/,
+  );
+});
+
 test("reports a missing config file", async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "remix-config-"));
   directories.push(directory);

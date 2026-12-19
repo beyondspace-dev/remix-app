@@ -164,7 +164,7 @@ interface RemixLifecycleEvent {
 
 `destroyed`는 project cleanup보다 먼저 emit됩니다. 그 뒤 cleanup과 context subscription 정리가 진행됩니다. 영속 상태 저장이 필요하다면 `destroyed` 하나에만 의존하지 말고 중요한 변경 시점에 저장하는 편이 안전합니다.
 
-브라우저 개발 Host의 lifecycle simulation은 실제 Android Activity 전환과 완전히 같지 않습니다.
+브라우저 개발 Host에서는 [화면 끄고 켜기](cli.md#화면-끄고-켜기)로 `paused`와 `resumed`를 확인할 수 있습니다. 실제 Android Activity 전환과 완전히 같지는 않습니다.
 
 ## MQTT 이벤트
 

@@ -380,6 +380,8 @@ story.go("ranOut");
 
 이동 방법, `scope`가 정리하는 범위, 여러 flow와 Svelte 5 연결은 [flow로 단계 관리](../guides/flow.md)를 참고하세요.
 
+Svelte 5에서는 `@remixapp/sdk/svelte`의 `componentScope()`로 component가 사라질 때 정리되는 context를 만들 수 있습니다. 자세한 내용은 [Svelte component의 scope](../guides/svelte-scope.md)를 참고하세요.
+
 ## 관련 문서
 
 - [아키텍처](../concepts/architecture.md)
@@ -389,5 +391,6 @@ story.go("ranOut");
 - [MQTT](mqtt.md)
 - [기기 제어](../guides/device-control.md)
 - [flow로 단계 관리](../guides/flow.md)
+- [Svelte component의 scope](../guides/svelte-scope.md)
 - [Host panel](../guides/host-panel.md)
 - [CLI](cli.md)

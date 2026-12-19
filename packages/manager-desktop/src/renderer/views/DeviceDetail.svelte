@@ -58,6 +58,20 @@
   );
   const constants = $derived(store.latest(id, "project.constants.get"));
   const save = $derived(store.latest(id, "project.constants.set"));
+  const adminPin = $derived(
+    typeof device.device.adminPin === "boolean"
+      ? device.device.adminPin
+      : undefined,
+  );
+  const pinCommand = $derived(
+    store.snapshot.history.find(
+      (record) =>
+        record.deviceId === id && record.type.startsWith("device.adminPin."),
+    ),
+  );
+  const pinEditable = $derived(
+    ready && store.settings?.role === "admin" && adminPin !== undefined,
+  );
   const requiresRefresh = $derived(
     save &&
       constants &&
@@ -79,6 +93,7 @@
   let nextSession = $state(
     untrack(() => sessionId(str(device.device.groupId) ?? device.deviceId)),
   );
+  let newPin = $state("");
   let selectedCapability = $state("");
   const capability = $derived(
     device.capabilities.find((spec) => spec.type === selectedCapability),
@@ -122,6 +137,12 @@
 
   function confirmSend(text: string, type: string) {
     if (confirm(text)) void send(type);
+  }
+
+  function setPin(event: SubmitEvent) {
+    event.preventDefault();
+    void send("device.adminPin.set", { pin: newPin });
+    newPin = "";
   }
 
   function applyConstants(overrides: Record<string, string>) {
@@ -190,6 +211,7 @@
 
   const deviceFields = $derived([
     ["기기 이름", str(device.device.deviceName)],
+    ["연결 방식", device.serial ? `USB (${device.serial})` : "브로커"],
     ["테마", store.themeName(device)],
     ["등록 그룹 ID", str(device.device.groupId)],
     [
@@ -200,6 +222,10 @@
     [
       "밝기 / 볼륨",
       `${percent(device.device.brightness)} / ${percent(device.device.volume)}`,
+    ],
+    [
+      "관리자 PIN",
+      adminPin === undefined ? "확인 불가" : adminPin ? "설정됨" : "없음",
     ],
     ["호스트 버전", str(device.device.hostVersion)],
     [
@@ -327,7 +353,7 @@
               <dt>연결</dt>
               <dd>{readiness.label}</dd>
               <dd class="sub small">
-                하트비트 {ago(device.lastHeartbeatAt, store.snapshot.now)}
+                {device.serial ? "USB" : "브로커"} · 하트비트 {ago(device.lastHeartbeatAt, store.snapshot.now)}
               </dd>
             </div>
             <div>
@@ -512,6 +538,55 @@
               src={"data:image/jpeg;base64," + preview.jpeg}
               alt="최근 요청한 화면"
             />
+          {/if}
+        </section>
+
+        <section class="sec">
+          <div class="sec-head">
+            <h2>관리자 PIN</h2>
+            {#if adminPin === undefined}
+              <Badge tone="muted" label="확인 불가" />
+            {:else}
+              <Badge
+                tone={adminPin ? "ok" : "warn"}
+                label={adminPin ? "설정됨" : "없음"}
+              />
+            {/if}
+          </div>
+          {#if adminPin === undefined}
+            <p class="sub small">
+              Host를 업데이트해야 PIN을 확인하고 설정할 수 있습니다.
+            </p>
+          {:else}
+            <form class="row" onsubmit={setPin}>
+              <input
+                class="grow mono"
+                aria-label="새 관리자 PIN"
+                placeholder="새 PIN (숫자 4~12자리)"
+                inputmode="numeric"
+                autocomplete="off"
+                maxlength="12"
+                bind:value={newPin}
+              />
+              <button
+                type="submit"
+                disabled={!pinEditable || !/^[0-9]{4,12}$/.test(newPin)}
+                >{adminPin ? "PIN 변경" : "PIN 설정"}</button
+              >
+              <button
+                type="button"
+                class="danger"
+                disabled={!pinEditable || !adminPin}
+                onclick={() =>
+                  confirmSend(
+                    "관리자 PIN을 해제할까요? 누구나 기기의 관리자 화면을 열 수 있게 됩니다.",
+                    "device.adminPin.clear",
+                  )}>해제</button
+              >
+            </form>
+            {#if pinCommand?.error}
+              <p class="err pin-error">{pinCommand.error}</p>
+            {/if}
           {/if}
         </section>
 
@@ -974,6 +1049,9 @@
   .clip {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .pin-error {
+    margin: 10px 0 0;
   }
   .sliders {
     display: grid;

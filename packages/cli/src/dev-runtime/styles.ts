@@ -198,6 +198,23 @@ summary,
   column-gap: 20px;
 }
 
+.toggle {
+  display: flex;
+}
+
+.toggle button {
+  flex: 1;
+}
+
+.toggle button:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.toggle button:last-child {
+  border-left: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
 .split {
   display: flex;
   align-items: center;
@@ -398,6 +415,10 @@ summary,
 .remix-dev-device {
   transform-origin: 0 0;
   background: #000;
+}
+
+.remix-dev-device[inert] {
+  filter: brightness(0.6);
 }
 
 #remix-project-root {
