@@ -6,6 +6,7 @@ import type {
   RemixLifecycleContext,
   RemixStorage,
 } from "@remixapp/sdk";
+import { createAudio } from "./audio.js";
 
 function store(prefix: string, signal: AbortSignal): RemixStorage {
   const key = (id: string) => prefix + ":" + id;
@@ -28,80 +29,6 @@ function store(prefix: string, signal: AbortSignal): RemixStorage {
       for (const name of Object.keys(localStorage))
         if (name.startsWith(key(""))) localStorage.removeItem(name);
     },
-  };
-}
-
-function audioContext(
-  signal: AbortSignal,
-  url: (path: string) => string,
-): RemixProjectServices["audio"] {
-  const sounds = new Map<string, HTMLAudioElement>();
-  const fades = new Map<string, () => void>();
-  function get(path: string) {
-    signal.throwIfAborted();
-    if (!sounds.has(path)) sounds.set(path, new Audio(url(path)));
-    return sounds.get(path)!;
-  }
-  function stop(path: string) {
-    fades.get(path)?.();
-    const sound = sounds.get(path);
-    if (!sound) return;
-    sound.pause();
-    sound.removeAttribute("src");
-    sound.load();
-    sounds.delete(path);
-  }
-  const stopAll = () => Array.from(sounds.keys()).forEach(stop);
-  signal.addEventListener("abort", stopAll, { once: true });
-  async function fade(path: string, target: number, ms: number) {
-    if (!Number.isFinite(ms) || ms < 0) throw Error("Invalid duration");
-    fades.get(path)?.();
-    const sound = get(path);
-    if (target) {
-      sound.volume = 0;
-      await sound.play();
-    }
-    if (sounds.get(path) !== sound) return;
-    const from = sound.volume;
-    const start = performance.now();
-    await new Promise<void>((resolve) => {
-      let timer: number;
-      const finish = () => {
-        clearInterval(timer);
-        fades.delete(path);
-        resolve();
-      };
-      fades.set(path, finish);
-      timer = window.setInterval(() => {
-        const t = ms === 0 ? 1 : Math.min(1, (performance.now() - start) / ms);
-        sound.volume = from + (target - from) * t;
-        if (t === 1) {
-          finish();
-          if (!target) stop(path);
-        }
-      }, 20);
-    });
-  }
-  return {
-    preload(path) {
-      get(path).preload = "auto";
-    },
-    play(path, options = {}) {
-      fades.get(path)?.();
-      const sound = get(path);
-      sound.loop = options.loop ?? false;
-      sound.volume = options.volume ?? 1;
-      sound.currentTime = 0;
-      return sound.play();
-    },
-    pause(path) {
-      sounds.get(path)?.pause();
-    },
-    resume: (path) => get(path).play(),
-    stop,
-    stopAll,
-    fadeIn: (path, ms) => fade(path, 1, ms),
-    fadeOut: (path, ms) => fade(path, 0, ms),
   };
 }
 
@@ -213,7 +140,7 @@ export function createProjectServices(
   const services: RemixProjectServices = {
     session,
     storage,
-    audio: audioContext(signal, url),
+    audio: createAudio(signal, url),
     manager: {
       state: {
         set(value) {

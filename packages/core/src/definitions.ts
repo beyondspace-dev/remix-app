@@ -183,6 +183,7 @@ export interface RemixCorePlugin {
     eventName: "managementCommand",
     listener: (command: ManagementCommand) => void,
   ): Promise<PluginListenerHandle>;
+  setScreenHold(options: { enabled: boolean }): Promise<void>;
   setSystemUiMode(options: {
     immersive: boolean;
     hideSystemBars: boolean;

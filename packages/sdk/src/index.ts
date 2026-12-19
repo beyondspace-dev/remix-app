@@ -49,6 +49,9 @@ export type {
 
 export type {
   RemixAudioContext,
+  RemixCamera,
+  RemixCameraContext,
+  RemixCameraOptions,
   RemixBatteryStatus,
   RemixDeviceContext,
   RemixDeviceStatusContext,

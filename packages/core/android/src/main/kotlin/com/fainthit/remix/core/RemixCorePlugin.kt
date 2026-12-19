@@ -72,10 +72,7 @@ class RemixCorePlugin : Plugin() {
             val args = command.getJSONObject("args")
             if (channel == "host") {
                 when (type) {
-                    "device.screen.sleep" -> {
-                        val policy = context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
-                        checkNotNull(policy).lockNow()
-                    }
+                    "device.screen.sleep" -> implementation.sleepScreen()
                     "device.identify" -> {
                         implementation.wakeScreen()
                         android.widget.Toast.makeText(context, "remixApp · " + android.os.Build.MODEL, android.widget.Toast.LENGTH_LONG).show()
@@ -314,6 +311,13 @@ class RemixCorePlugin : Plugin() {
             null
         }
         nativeEventEngine.completeWebAction(requestId, error)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun setScreenHold(call: PluginCall) {
+        implementation.setScreenHold(call.getBoolean("enabled", false) == true)
+        emitScreenStatusIfActive()
         call.resolve()
     }
 

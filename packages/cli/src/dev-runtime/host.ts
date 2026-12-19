@@ -16,7 +16,10 @@ import {
   bounded,
   createHostPanelContext,
   createProjectFrame,
+  createCameraContext,
   createProjectServices,
+  createScreenHold,
+  clearAudioCache,
   guardProjectContext,
   type ProjectFrame,
 } from "@remixapp/runtime";
@@ -74,6 +77,7 @@ class RemixDevHost implements RemixDevHostController {
     options.manifest = this.dev.manifest;
     this.deviceState = {
       keepScreenOn: options.manifest.screen?.keepOn ?? false,
+      screenHold: false,
       autoBrightness: options.manifest.screen?.autoBrightness ?? false,
       brightness: 1,
       screenTimeout: options.manifest.screen?.timeout,
@@ -100,6 +104,7 @@ class RemixDevHost implements RemixDevHostController {
       }),
     ];
     window.addEventListener("message", this.onProjectUpdated);
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
     this.restart();
     installDevControls({
       emitKey: (event) => this.emitKey(event),
@@ -109,12 +114,17 @@ class RemixDevHost implements RemixDevHostController {
     });
   }
 
+  refreshResources(): void {
+    clearAudioCache();
+  }
+
   recoverProject(): void {
     if (this.failed) this.restart();
   }
 
   async dispose(): Promise<void> {
     window.removeEventListener("message", this.onProjectUpdated);
+    document.removeEventListener("visibilitychange", this.onVisibilityChange);
     await this.enqueue(() => this.stopProject());
   }
 
@@ -125,6 +135,10 @@ class RemixDevHost implements RemixDevHostController {
     ) {
       this.restart();
     }
+  };
+
+  private readonly onVisibilityChange = (): void => {
+    if (!document.hidden) void this.updateWakeLock();
   };
 
   private enqueue(action: () => Promise<void>): Promise<void> {
@@ -312,6 +326,14 @@ class RemixDevHost implements RemixDevHostController {
           wake: async () => {
             await invoke("device.screen.wake");
           },
+          keepAwake: createScreenHold(
+            subscriptions.lifecycle.signal,
+            async (enabled) => {
+              this.deviceState.screenHold = enabled;
+              await this.updateWakeLock();
+              statusContext.screen.emit();
+            },
+          ),
           setKeepOn: async (enabled) => {
             await invoke("device.screen.setKeepOn", { enabled });
           },
@@ -359,6 +381,7 @@ class RemixDevHost implements RemixDevHostController {
             await invoke("device.vibration.stop");
           },
         },
+        camera: createCameraContext(subscriptions.lifecycle.signal),
       },
       events,
       mqtt: {
@@ -412,8 +435,7 @@ class RemixDevHost implements RemixDevHostController {
         const { enabled } =
           action.args as RemixActionArgsMap["device.screen.setKeepOn"];
         this.deviceState.keepScreenOn = enabled;
-        if (enabled) await this.requestWakeLock();
-        else await this.releaseWakeLock();
+        await this.updateWakeLock();
         statusContext.screen.emit();
         this.setStatus(`screen keep-on ${enabled ? "enabled" : "disabled"}`);
         return;
@@ -533,15 +555,21 @@ class RemixDevHost implements RemixDevHostController {
       this.deviceState.orientation;
     setBrowserBrightness(this.deviceState.brightness);
 
-    if (this.deviceState.keepScreenOn) {
-      await this.requestWakeLock();
-    }
+    await this.updateWakeLock();
 
     await setBrowserOrientation(this.deviceState.orientation);
   }
 
+  private async updateWakeLock(): Promise<void> {
+    if (this.deviceState.keepScreenOn || this.deviceState.screenHold) {
+      await this.requestWakeLock();
+    } else {
+      await this.releaseWakeLock();
+    }
+  }
+
   private async requestWakeLock(): Promise<void> {
-    if (!("wakeLock" in navigator)) {
+    if (this.wakeLock || !("wakeLock" in navigator)) {
       return;
     }
 

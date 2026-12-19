@@ -1,4 +1,7 @@
 export { createProjectServices } from "./services.js";
+export { clearAudioCache } from "./audio.js";
+export { createCameraContext } from "./camera.js";
+export { createScreenHold } from "./screen-hold.js";
 export { bounded } from "./bounded.js";
 export { createProjectFrame, type ProjectFrame } from "./frame.js";
 export { guardProjectContext, type LateCallReporter } from "./guard.js";

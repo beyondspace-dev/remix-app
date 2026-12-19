@@ -24,6 +24,7 @@ export interface DevOptions {
 }
 
 const FRAME_PATH = "/project-frame.html";
+const RESOURCES_EVENT = "remix:resources-changed";
 const FRAME_HTML = `<!doctype html>
 <html>
   <head>
@@ -77,6 +78,7 @@ export async function devProject(options: DevOptions): Promise<ViteDevServer> {
 
   const server = await createDevServer(paths, config.vite, options);
   installIndexMiddleware(server, paths);
+  watchResources(server, paths);
 
   await server.listen();
   server.printUrls();
@@ -151,6 +153,14 @@ function installIndexMiddleware(server: ViteDevServer, paths: DevPaths): void {
   });
 }
 
+function watchResources(server: ViteDevServer, paths: DevPaths): void {
+  const resources = path.join(paths.cwd, "resources") + path.sep;
+  server.watcher.on("all", (_event, file) => {
+    if (!path.resolve(file).startsWith(resources)) return;
+    server.ws.send({ type: "custom", event: RESOURCES_EVENT });
+  });
+}
+
 function getDevDocument(url: string, paths: DevPaths): string | undefined {
   const { pathname } = new URL(url, "http://remix.local");
   if (pathname === "/" || pathname === "/index.html") {
@@ -192,6 +202,10 @@ const devHost = startRemixDevHost({
 if (import.meta.hot) {
   import.meta.hot.on("vite:afterUpdate", () => {
     devHost.recoverProject();
+  });
+
+  import.meta.hot.on(${JSON.stringify(RESOURCES_EVENT)}, () => {
+    devHost.refreshResources();
   });
 
   import.meta.hot.dispose(() => {

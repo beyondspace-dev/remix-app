@@ -49,15 +49,27 @@ export function guardProjectContext(
     };
   }
 
-  const { device, events, host, mqtt, project } = context;
-  const { screen, status, keyboard, input, audio, vibration } = device;
+  const { audio: sounds, device, events, host, mqtt, project } = context;
+  const { screen, status, keyboard, input, audio, vibration, camera } = device;
   const { buttons, status: panelStatus } = host.panel;
 
   return {
     ...context,
     project: { ...project, reset: call("project.reset", project.reset) },
+    audio: {
+      preload: call("audio.preload", sounds.preload),
+      play: call("audio.play", sounds.play),
+      unload: sounds.unload,
+      stop: sounds.stop,
+      stopAll: sounds.stopAll,
+    },
     device: {
       screen: {
+        keepAwake() {
+          if (!revoked.aborted) return screen.keepAwake();
+          late("device.screen.keepAwake");
+          return () => undefined;
+        },
         wake: call("device.screen.wake", screen.wake),
         setKeepOn: call("device.screen.setKeepOn", screen.setKeepOn),
         setAutoBrightness: call(
@@ -99,6 +111,7 @@ export function guardProjectContext(
         trigger: call("device.vibration.trigger", vibration.trigger),
         stop: call("device.vibration.stop", vibration.stop),
       },
+      camera: { attach: call("device.camera.attach", camera.attach) },
     },
     events: {
       on(type, listener) {

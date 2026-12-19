@@ -16,6 +16,7 @@ export async function applyProjectPolicy(
   await actions.invoke("device.screen.setAutoBrightness", {
     enabled: manifest.screen?.autoBrightness ?? false,
   });
+  await RemixCore.setScreenHold({ enabled: false });
   await actions.invoke("device.screen.setKeepOn", {
     enabled: manifest.screen?.keepOn ?? false,
   });

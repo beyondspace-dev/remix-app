@@ -170,6 +170,7 @@ Host project scope가 소유하므로 unmount 시 자동으로 정리됩니다.
 - `context.lifecycle.signal`을 사용하는 취소 가능 작업
 - 해당 event source가 연 status listener와 native plugin listener
 - project-owned Host panel 내용
+- `context.audio`로 재생한 소리, `screen.keepAwake()` 요청, `device.camera.attach()`로 연 카메라
 - manifest 및 runtime 호출로 적용된 project policy
 - iframe 문서와 그 안의 DOM, style, module 변수
 - `window`/`document` listener, `setTimeout()`, `setInterval()`, `requestAnimationFrame` loop
@@ -183,7 +184,7 @@ iframe을 제거해도 자동으로 끝나지 않거나 종료 전에 할 일이
 
 - 종료 시 저장하거나 외부로 보내야 하는 마지막 상태
 - 정상 종료 메시지가 필요한 외부 연결
-- camera나 microphone의 `MediaStream`처럼 즉시 놓아야 하는 하드웨어
+- `getUserMedia()`로 직접 연 microphone처럼 즉시 놓아야 하는 하드웨어
 - Worker, BroadcastChannel처럼 iframe 밖과 연결된 자원
 
 ```ts
@@ -192,10 +193,12 @@ export const mount: RemixAppMount = (container, context) => {
   document.addEventListener("pointerdown", handlePointer); // 자동 정리
   setInterval(updateClock, 1000); // 자동 정리
 
-  const camera = navigator.mediaDevices.getUserMedia({ video: true });
+  void context.device.camera.attach(video); // 자동 정리
+
+  const microphone = navigator.mediaDevices.getUserMedia({ audio: true });
 
   return async () => {
-    (await camera).getTracks().forEach((track) => track.stop());
+    (await microphone).getTracks().forEach((track) => track.stop());
   };
 };
 ```

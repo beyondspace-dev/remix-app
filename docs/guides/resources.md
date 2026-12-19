@@ -56,10 +56,14 @@ context.resources.url("video/opening.mp4");
 
 ## audio와 video
 
+소리는 `context.audio`로 재생합니다.
+
 ```ts
-const audio = new Audio(context.resources.url("audio/intro.wav"));
-await audio.play();
+const intro = await context.audio.play("audio/intro.wav", { fadeIn: 500 });
+await intro.ended;
 ```
+
+미리 불러오기, 증폭, 반복과 페이드는 [context.audio](../reference/context.md#audio)를 참고하세요. 영상은 `<video>`로 재생합니다.
 
 ```ts
 const video = document.createElement("video");

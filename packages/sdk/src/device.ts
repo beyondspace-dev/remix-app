@@ -38,6 +38,41 @@ export interface RemixDeviceContext {
    * Device vibration controls.
    */
   vibration: RemixVibrationContext;
+
+  /**
+   * Live camera preview.
+   */
+  camera: RemixCameraContext;
+}
+
+export interface RemixCameraOptions {
+  /** Preferred camera. Defaults to `back`. */
+  facing?: "front" | "back";
+
+  /** Preferred video width in pixels. */
+  width?: number;
+
+  /** Preferred video height in pixels. */
+  height?: number;
+}
+
+export interface RemixCamera {
+  /** Turns the camera off and clears the video element. */
+  stop(): void;
+}
+
+export interface RemixCameraContext {
+  /**
+   * Shows the camera in a video element and resolves once it plays.
+   *
+   * The camera is released while the page is hidden and reopened when it is
+   * visible again. It turns off when the element leaves the document, when the
+   * project stops, or when `stop()` is called.
+   */
+  attach(
+    video: HTMLVideoElement,
+    options?: RemixCameraOptions,
+  ): Promise<RemixCamera>;
 }
 
 /**
@@ -48,6 +83,15 @@ export interface RemixScreenContext {
    * Requests that the Host wake or refresh the screen.
    */
   wake(): Promise<void>;
+
+  /**
+   * Keeps the screen on until the returned function is called.
+   *
+   * The Host also turns the screen back on when the power button turns it off.
+   * Requests are counted, so the screen may sleep only after every caller has
+   * released its own. Stopping the project releases all of them.
+   */
+  keepAwake(): () => void;
 
   /**
    * Enables or disables screen keep-on behavior at runtime.

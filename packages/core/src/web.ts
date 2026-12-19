@@ -31,6 +31,8 @@ export class RemixCoreWeb extends WebPlugin implements RemixCorePlugin {
   }
   async managementUpdate(): Promise<void> {}
   async managementComplete(): Promise<void> {}
+  async setScreenHold(): Promise<void> {}
+
   async setSystemUiMode(): Promise<void> {}
 
   async setSoftInputMode(): Promise<void> {}

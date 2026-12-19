@@ -44,6 +44,7 @@ export function createProjectContext(
     },
     device: createDeviceContext(
       options.actions,
+      options.lifecycle.signal,
       options.nativeEvents.status,
       options.nativeEvents.keyboard,
     ),

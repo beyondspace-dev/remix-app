@@ -33,8 +33,17 @@ function createContext(calls, events) {
     lifecycle: {},
     constants: {},
     project: { name: "test", reset: record("project.reset") },
+    audio: {
+      preload: record("audio.preload"),
+      play: record("audio.play"),
+      unload: note("audio.unload"),
+      stop: note("audio.stop"),
+      stopAll: note("audio.stopAll"),
+    },
     device: {
+      camera: { attach: record("camera.attach") },
       screen: {
+        keepAwake: note("keepAwake"),
         wake: record("wake"),
         setKeepOn: record("setKeepOn"),
         setAutoBrightness: record("setAutoBrightness"),
@@ -128,6 +137,9 @@ test("late calls never reach the Host and are reported once per path", async () 
   await scope.clear();
   void context.mqtt.publish("main", "topic", "late");
   void context.mqtt.publish("main", "topic", "later");
+  void context.audio.play("late.wav");
+  void context.device.camera.attach({});
+  context.device.screen.keepAwake()();
   context.host.panel.buttons.set([]);
   context.events.on("device:key", () => assert.fail("late listener"))();
   await assert.rejects(context.project.reset(), { name: "AbortError" });
@@ -141,6 +153,9 @@ test("late calls never reach the Host and are reported once per path", async () 
   assert.deepEqual(unhandled, []);
   assert.deepEqual(reports, [
     "mqtt.publish",
+    "audio.play",
+    "device.camera.attach",
+    "device.screen.keepAwake",
     "host.panel.buttons.set",
     "events.on",
     "project.reset",

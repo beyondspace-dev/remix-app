@@ -2,6 +2,7 @@ import {
   EventBus,
   SubscriptionScope,
   bounded,
+  clearAudioCache,
   createNoopHostPanelContext,
   createProjectFrame,
   createProjectServices,
@@ -85,6 +86,11 @@ export class RemixProjectRuntime {
   ) {}
 
   async start(baseUrl: string): Promise<RemixProjectStartResult> {
+    clearAudioCache();
+    return this.launch(baseUrl);
+  }
+
+  private async launch(baseUrl: string): Promise<RemixProjectStartResult> {
     return this.transition(async () => {
       await this.stopCurrent();
       try {
@@ -105,6 +111,7 @@ export class RemixProjectRuntime {
         if (!(await RemixCore.projectSlot({ operation: "failed" })).restored)
           throw error;
         console.error("Reverted failed package", error);
+        clearAudioCache();
         const restored = await this.mount(baseUrl);
         return { ...restored, rollbackReason: String(error) };
       }
@@ -309,7 +316,7 @@ export class RemixProjectRuntime {
       throw new Error("Cannot reset because no project is mounted");
     }
 
-    this.resetting = this.start(baseUrl)
+    this.resetting = this.launch(baseUrl)
       .then(() => {})
       .finally(() => {
         this.resetting = undefined;

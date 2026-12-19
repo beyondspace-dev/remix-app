@@ -12,11 +12,13 @@ export interface RemixDevHostOptions {
 export interface RemixDevHostController {
   /** Remounts the project when its last mount failed. */
   recoverProject(): void;
+  refreshResources(): void;
   dispose(): Promise<void>;
 }
 
 export type DeviceState = {
   keepScreenOn: boolean;
+  screenHold: boolean;
   autoBrightness: boolean;
   brightness: number;
   screenTimeout: number | undefined;

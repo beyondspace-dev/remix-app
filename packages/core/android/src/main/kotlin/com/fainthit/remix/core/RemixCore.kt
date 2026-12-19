@@ -8,6 +8,7 @@ import android.app.admin.DevicePolicyManager
 import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -50,6 +51,8 @@ class RemixCore(private val activity: Activity) {
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private var systemUiMode = SystemUiMode(immersive = false, hideSystemBars = false)
     private var keepScreenOn = false
+    private var screenHoldReceiver: BroadcastReceiver? = null
+    private var sleepRequested = false
     private var autoBrightness = false
     private var screenBrightness = 1f
     private var screenOrientation = "unspecified"
@@ -80,13 +83,45 @@ class RemixCore(private val activity: Activity) {
 
     fun setKeepScreenOn(enabled: Boolean) {
         keepScreenOn = enabled
+        activity.runOnUiThread { applyKeepScreenOn() }
+    }
 
-        activity.runOnUiThread {
+    fun setScreenHold(enabled: Boolean) {
+        runOnUiThreadBlocking {
+            if (enabled == (screenHoldReceiver != null)) return@runOnUiThreadBlocking
+
             if (enabled) {
-                activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                sleepRequested = false
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        if (!sleepRequested) wakeScreen()
+                        sleepRequested = false
+                    }
+                }
+                context.registerReceiver(receiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+                screenHoldReceiver = receiver
+                if (!powerManager.isInteractive) wakeScreen()
             } else {
-                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                context.unregisterReceiver(screenHoldReceiver)
+                screenHoldReceiver = null
             }
+            applyKeepScreenOn()
+        }
+    }
+
+    fun sleepScreen() {
+        runOnUiThreadBlocking {
+            val interactive = powerManager.isInteractive
+            devicePolicyManager.lockNow()
+            sleepRequested = screenHoldReceiver != null && interactive
+        }
+    }
+
+    private fun applyKeepScreenOn() {
+        if (keepScreenOn || screenHoldReceiver != null) {
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
@@ -342,7 +377,7 @@ class RemixCore(private val activity: Activity) {
     fun getScreenStatus(): ScreenStatus {
         return ScreenStatus(
             interactive = powerManager.isInteractive,
-            keepOn = keepScreenOn,
+            keepOn = keepScreenOn || screenHoldReceiver != null,
             autoBrightness = readAutoBrightness(),
             brightness = readScreenBrightness(),
             timeout = screenTimeout ?: readScreenTimeout(),
@@ -551,6 +586,7 @@ class RemixCore(private val activity: Activity) {
         setSoftInputMode(adjust = "resize", state = "unspecified")
         setKeyguardDisabled(false)
         setShowOverLockScreen(false)
+        setScreenHold(false)
         setKeepScreenOn(false)
         setScreenTimeout(null)
         setSystemUiMode(immersive = false, hideSystemBars = false)

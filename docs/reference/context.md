@@ -20,7 +20,8 @@ export const mount: RemixAppMount = async (container, context) => {
 | `context.project` | 현재 프로젝트 metadata, manifest, reset |
 | `context.constants` | Host가 결정한 현재 기기의 Constant 값 |
 | `context.resources` | `.remixprj`의 `resources/` URL 생성 |
-| `context.device` | 화면, 상태, 입력, 오디오, 진동 |
+| `context.audio` | `resources/`의 음원 재생 |
+| `context.device` | 화면, 상태, 입력, 미디어 볼륨, 진동, 카메라 |
 | `context.events` | 기기 상태, key, lifecycle, MQTT event 구독 |
 | `context.mqtt` | manifest에 선언된 MQTT 상태 확인과 publish |
 | `context.host` | Host admin panel에 프로젝트별 control 표시 |
@@ -83,11 +84,78 @@ video.src = context.resources.url("video/intro.mp4");
 
 인자는 프로젝트 package의 `resources/` 아래 상대 경로입니다. source에서 import하여 Vite가 번들링한 asset에는 이 API를 사용하지 않습니다.
 
+## audio
+
+`resources/` 아래의 음원을 재생합니다. 경로는 `context.resources.url()`과 같은 상대 경로입니다.
+
+```ts
+await context.audio.preload(["audio/voice.wav", "audio/ring.mp3"]);
+
+const voice = await context.audio.play("audio/voice.wav", { volume: 1.4 });
+if ((await voice.ended) === "finished") showNextScene();
+```
+
+| 메서드 | 설명 |
+| --- | --- |
+| `preload(paths, options?)` | 음원을 디코딩해 메모리에 보관합니다. 모두 준비되면 resolve되고, 하나라도 읽지 못하면 reject됩니다. |
+| `unload(paths?)` | 보관한 음원을 해제합니다. 경로를 생략하면 전부 해제합니다. 재생 중인 소리는 끝까지 나옵니다. |
+| `play(path, options?)` | 재생을 시작하면 `RemixSound`로 resolve됩니다. 파일이 없거나 재생할 수 없으면 reject됩니다. |
+| `stop(path, fadeOut?)` | 해당 경로의 소리를 모두 멈춥니다. |
+| `stopAll(fadeOut?)` | project가 재생한 소리를 모두 멈춥니다. |
+
+`play()` 옵션은 다음과 같습니다.
+
+| 옵션 | 기본값 | 설명 |
+| --- | --- | --- |
+| `loop` | `false` | 멈출 때까지 반복합니다. |
+| `volume` | `1` | `0`부터 `4`까지의 배율입니다. `1`보다 크면 원본보다 크게 증폭하며 소리가 찌그러질 수 있습니다. |
+| `fadeIn` | `0` | 서서히 커지는 시간(ms)입니다. |
+| `overlap` | `false` | `true`이면 같은 경로의 소리를 멈추지 않고 겹쳐 재생합니다. |
+
+반환된 `RemixSound`로 재생 하나를 제어합니다.
+
+| 멤버 | 설명 |
+| --- | --- |
+| `ended` | 끝까지 재생하면 `"finished"`, `stop()`이나 같은 경로의 재시작으로 멈추면 `"stopped"`로 resolve됩니다. |
+| `pause()`, `resume()` | 멈춘 위치에서 이어서 재생합니다. |
+| `setVolume(volume, fade?)` | 재생 중 배율을 바꿉니다. `fade`는 변화 시간(ms)입니다. |
+| `stop(fadeOut?)` | 재생을 끝냅니다. |
+
+project가 종료되면 모든 소리가 자동으로 멈춥니다. 이때 `ended`는 resolve되지 않으므로 `await voice.ended` 다음 단계가 실행되지 않습니다.
+
+### 미리 불러오기
+
+`preload()`한 음원만 메모리에 보관합니다. 나머지는 재생할 때마다 파일에서 읽으므로 시작이 조금 늦을 수 있습니다. 효과음처럼 바로 나와야 하는 소리는 `mount`에서 미리 불러옵니다.
+
+```ts
+await context.audio.preload("audio/intro.wav");
+await context.audio.preload("audio/ring.mp3", { unload: "onReset" });
+await context.audio.preload("audio/button.wav", { unload: "never" });
+```
+
+`unload` 옵션으로 메모리에서 해제할 시점을 고릅니다.
+
+| 값 | 해제 시점 | 알맞은 음원 |
+| --- | --- | --- |
+| `"afterPlay"`(기본값) | 재생이 끝나거나 멈춘 뒤 | 한 회차에 한 번 나오는 음성 |
+| `"onReset"` | project를 초기화할 때 | 한 회차에 여러 번 나오는 벨소리 |
+| `"never"` | 해제하지 않음 | 매 회차 반복하는 버튼 효과음 |
+
+- `"afterPlay"`는 같은 음원이 겹쳐 재생 중이면 마지막 소리가 끝난 뒤 해제합니다. 재생하지 않은 음원은 초기화할 때 해제합니다.
+
+- 이미 보관한 음원은 다시 디코딩하지 않으므로 `mount`마다 같은 코드를 호출해도 됩니다. 옵션은 마지막 호출을 따릅니다.
+- 앱을 다시 시작하거나 project를 새로 배포하면 `unload` 값과 관계없이 모두 해제합니다.
+- 불러오는 중에 `play()`를 호출하면 기다리지 않고 파일에서 읽으며 재생합니다.
+- 디코딩한 음원은 스테레오 1초에 약 0.4MB를 차지합니다. 합계가 96MB를 넘으면 콘솔에 경고합니다. 긴 배경음은 미리 불러오지 않는 편이 좋습니다.
+
+기기 전체의 미디어 볼륨은 `context.device.audio`로 조절합니다.
+
 ## device.screen
 
 | 메서드 | 설명 |
 | --- | --- |
 | `wake()` | 화면을 깨우거나 interactive 상태로 전환하도록 요청합니다. |
+| `keepAwake()` | 반환된 함수를 호출할 때까지 화면을 켜 둡니다. 전원 버튼으로 꺼도 다시 켭니다. |
 | `setKeepOn(enabled)` | runtime의 화면 켜짐 유지 상태를 바꿉니다. |
 | `setAutoBrightness(enabled)` | Android 자동 밝기를 켜거나 끕니다. |
 | `setBrightness(value)` | 앱 화면 밝기를 `0`부터 `1` 사이 값으로 설정합니다. |
@@ -167,6 +235,16 @@ await context.device.vibration.stop();
 
 `trigger(duration, intensity?)`는 단발 진동을 재생합니다. `play()`는 `oneShot`, `pattern`, `preset` 효과를 재생하며 `stop()`은 현재 진동을 중단합니다. 자세한 사용법은 [기기 제어](../guides/device-control.md)를 참고하세요.
 
+## device.camera
+
+```ts
+const camera = await context.device.camera.attach(video, { facing: "back" });
+
+camera.stop();
+```
+
+`attach(video, options?)`는 카메라 화면을 `<video>`에 연결하고 재생을 시작하면 resolve됩니다. 카메라를 열 수 없으면 reject됩니다. `facing`은 `"back"`(기본값) 또는 `"front"`이며, `width`와 `height`로 원하는 해상도를 요청합니다.
+
 ## events
 
 지원하는 event는 다음과 같습니다.
@@ -204,27 +282,7 @@ function closeAnswerStep() {
 }
 ```
 
-자동 정리 범위는 context가 소유하는 구독에 한정됩니다. 다음 자원은 `mount`가 반환하는 cleanup에서 프로젝트가 직접 정리해야 합니다.
-
-- `window` 또는 `document`에 직접 등록한 event listener
-- `setInterval`, 장시간 `setTimeout`, animation loop
-- 직접 생성한 WebSocket, EventSource, MQTT client
-- 외부 라이브러리 store 또는 event emitter 구독
-- 프로젝트가 획득한 기타 외부 resource
-
-```ts
-export const mount: RemixAppMount = () => {
-  const controller = new AbortController();
-  const timer = window.setInterval(refreshClock, 1000);
-
-  window.addEventListener("resize", layout, { signal: controller.signal });
-
-  return () => {
-    controller.abort();
-    window.clearInterval(timer);
-  };
-};
-```
+project가 직접 등록한 DOM listener와 timer는 project 문서와 함께 폐기됩니다. 직접 정리해야 하는 예외는 [project lifecycle](../concepts/lifecycle.md)을 참고하세요.
 
 ## mqtt
 
