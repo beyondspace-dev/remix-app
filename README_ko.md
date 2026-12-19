@@ -49,7 +49,11 @@ resources/        # optional
 
 ## 빠른 시작
 
-Node.js 20 이상이 필요합니다.
+콘텐츠를 처음 개발한다면 [보관함 퍼즐 만들기](docs/getting-started/locker/README.md)를 따라가세요. Windows PC에서 시작해 Android 설치와 현장 운영까지 한 프로젝트로 실습합니다.
+
+### npm으로 바로 시작하기
+
+Node.js 24와 npm을 준비하세요. 프로젝트 생성과 빌드는 원하는 작업 폴더에서 진행할 수 있습니다.
 
 프로젝트를 생성합니다.
 
@@ -76,7 +80,7 @@ npm run build
 dist/my-room-0.1.0.remixprj
 ```
 
-개발용 Host가 ADB로 연결된 기기에 설치되어 있다면 다음 명령으로 프로젝트를 배포합니다.
+[Desktop Manager로 설치 및 배포](docs/getting-started/locker/03-install.md)할 수 있습니다. Host와 ADB가 이미 준비됐다면 다음 명령으로 프로젝트를 배포합니다.
 
 ```sh
 npm run deploy
@@ -119,10 +123,13 @@ context가 소유한 event 구독은 프로젝트가 unmount될 때 자동으로
 | `@remixapp/create` | 프로젝트 생성기 | 프로젝트 생성 시 |
 | `@remixapp/core` | Capacitor 및 Android native bridge | 아니요 |
 | `@remixapp/runtime` | Host 내부 공유 runtime | 아니요 |
+| `@remixapp/manager` | Manager와 CLI가 쓰는 내부 ADB, 배포, MQTT broker 라이브러리 | 아니요 |
+| `@remixapp/manager-desktop` | 현장 운영용 Windows Desktop Manager 앱 | 아니요 |
 
 ## 문서
 
 - [개발자 문서](docs/README.md)
+- [보관함 퍼즐 만들기](docs/getting-started/locker/README.md)
 - [아키텍처](docs/concepts/architecture.md)
 - [프로젝트 설정](docs/reference/configuration.md)
 - [Constants](docs/reference/constants.md)
@@ -131,13 +138,15 @@ context가 소유한 event 구독은 프로젝트가 unmount될 때 자동으로
 - [MQTT](docs/reference/mqtt.md)
 - [nativeEvents](docs/reference/native-events.md)
 - [기기 제어](docs/guides/device-control.md)
+- [Desktop Manager와 현장 운영](docs/guides/management.md)
+- [보관함 회차별 운영 절차](docs/guides/locker-operations.md)
 - [문제 해결](docs/guides/troubleshooting.md)
 
 ## 신뢰 모델과 현재 범위
 
 remixApp은 통제된 기기에서 신뢰할 수 있는 프로젝트 패키지를 실행하도록 설계되었습니다. 신뢰할 수 없는 third-party 코드를 실행하는 sandbox가 아닙니다.
 
-현재 시스템은 Host 하나에서 하나의 active project를 실행하는 데 집중합니다. Project signing, encryption, delta update, 원격 OTA 배포와 프로젝트 로드 실패 후 자동 rollback은 현재 제공하지 않습니다.
+현재 시스템은 Host 하나에서 하나의 active project를 실행하는 데 집중합니다. 새 패키지 실행 실패 시 이전 프로젝트로 복구합니다. [Desktop Manager와 현장 운영](docs/guides/management.md)을 참고하세요. Project signing, encryption, delta update, 원격 OTA 배포는 현재 제공하지 않습니다.
 
 ## 저장소 개발
 

@@ -162,6 +162,23 @@ export interface RemixProjectManifest {
   constants?: RemixConstantDefinitions;
 }
 
+/**
+ * Editor and validation type of a constant.
+ *
+ * Runtime values are always strings. The type only controls Host editor
+ * controls and value validation.
+ */
+export type RemixConstantType = "string" | "number" | "boolean" | "select";
+
+/** A selectable value of a `select` constant. */
+export interface RemixConstantOption {
+  /** Stored runtime value. Must be a non-empty string. */
+  value: string;
+
+  /** Text shown in the Host editor. Defaults to `value`. */
+  label?: string;
+}
+
 /** A string constant that may be overridden independently on each device. */
 export interface RemixConstantDefinition {
   /** Value used when the device does not have an override. */
@@ -174,6 +191,57 @@ export interface RemixConstantDefinition {
    * so `required` has no additional effect in that case.
    */
   required?: boolean;
+
+  /** Human-readable name shown in the Host editor. Defaults to the id. */
+  label?: string;
+
+  /** Help text shown in the Host editor. */
+  description?: string;
+
+  /**
+   * Value type used for editor controls and validation. Defaults to `string`.
+   *
+   * - `number`: a decimal number such as `10`, `-2.5`, or `1e3`
+   * - `boolean`: `true` or `false`
+   * - `select`: one of `options`
+   */
+  type?: RemixConstantType;
+
+  /** Placeholder shown in empty `string` and `number` editor fields. */
+  placeholder?: string;
+
+  /** Allowed values. Required for `select` and unsupported for other types. */
+  options?: Array<string | RemixConstantOption>;
+
+  /**
+   * Minimum numeric value for `number`, or minimum length for `string`.
+   */
+  min?: number;
+
+  /**
+   * Maximum numeric value for `number`, or maximum length for `string`.
+   */
+  max?: number;
+
+  /**
+   * Regular expression that the whole value must match. Only supported for
+   * `string`. Use syntax shared by JavaScript and Java regular expressions.
+   */
+  pattern?: string;
+
+  /** Editor group name used to arrange related constants together. */
+  group?: string;
+
+  /** Masks the value in the Host editor. Does not encrypt stored values. */
+  sensitive?: boolean;
+
+  /**
+   * Whether an empty string is accepted as a value. Defaults to `true`.
+   *
+   * Empty values skip type, option, range, and pattern validation unless this
+   * is `false`.
+   */
+  allowEmpty?: boolean;
 }
 
 /** Constant definitions keyed by the identifier used in templates. */
@@ -221,12 +289,20 @@ export interface RemixScreenPolicy {
   orientation?: RemixScreenOrientation;
 
   /**
+   * Width in CSS pixels that the project is designed for, such as the width of
+   * its design frame.
+   *
+   * The project is laid out at exactly this width on every device and scaled to
+   * fill the screen. Its height follows the aspect ratio of the device. Without
+   * this value the project uses the CSS width of the device.
+   */
+  designWidth?: number;
+
+  /**
    * Soft keyboard behavior requested while the project is active.
    *
-   * The Host applies `state` through native Android soft-input mode. By
-   * default native adjust is fixed to `nothing` and the Host JS runtime handles
-   * `adjust`. Set `nativeAdjust` to `true` to let Android handle adjust
-   * behavior natively instead.
+   * The Host applies both `adjust` and `state` natively. `adjust` defaults to
+   * `resize`.
    */
   keyboard?: RemixKeyboardPolicy;
 
@@ -259,19 +335,14 @@ export interface RemixKeyboardPolicy {
   /**
    * How the project UI should react when the soft keyboard is visible.
    *
-   * When `nativeAdjust` is not enabled, this is handled by Host JS layout
-   * logic. When `nativeAdjust` is enabled, this is mapped to Android native
-   * soft-input adjust flags.
+   * - `resize` shrinks the project viewport to the area above the keyboard.
+   * - `pan` keeps the layout size and moves the project up until the focused
+   *   input is visible.
+   * - `nothing` lets the keyboard cover the project.
+   *
+   * Defaults to `resize`.
    */
   adjust?: RemixKeyboardAdjust;
-
-  /**
-   * Whether Android native soft-input adjust handling should be used.
-   *
-   * Defaults to `false`. In that default mode, native adjust is kept at
-   * `nothing` and Host JS handles resize/pan/nothing.
-   */
-  nativeAdjust?: boolean;
 
   /**
    * Android soft keyboard visibility state request.
@@ -290,11 +361,7 @@ export type RemixKeyboardAdjust = "resize" | "pan" | "nothing";
  * Host-supported Android soft keyboard state modes.
  */
 export type RemixKeyboardState =
-  | "unspecified"
-  | "hidden"
-  | "alwaysHidden"
-  | "visible"
-  | "alwaysVisible";
+  "unspecified" | "hidden" | "alwaysHidden" | "visible" | "alwaysVisible";
 
 /**
  * Fixed hardware input policy requested by a project.

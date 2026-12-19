@@ -24,6 +24,7 @@ export function toMqttStatus(status: RemixCoreMqttStatus): RemixMqttStatus {
   return {
     connection: status.connection,
     state: status.state,
+    ready:status.ready,subscriptionState:status.subscriptionState,
     ...(status.reason === undefined ? {} : { reason: status.reason }),
   };
 }

@@ -1,29 +1,22 @@
 import { RemixCore } from "@remixapp/core";
 import type {
-  RemixKeyboardAdjust,
-  RemixKeyboardState,
   RemixKeyEvent,
   RemixProjectManifest,
 } from "@remixapp/sdk";
 
 import type { ProjectActionClient } from "./action-client.js";
 
-export interface HostKeyboardPolicy {
-  adjust: RemixKeyboardAdjust;
-  nativeAdjust: boolean;
-  state: RemixKeyboardState;
-}
-
 export async function applyProjectPolicy(
   manifest: RemixProjectManifest,
   actions: ProjectActionClient,
 ): Promise<void> {
   const kiosk = manifest.kiosk ?? true;
-  const keyboard = resolveHostKeyboardPolicy(manifest);
+  const keyboard = manifest.screen?.keyboard;
 
   await actions.invoke("device.screen.setAutoBrightness", {
     enabled: manifest.screen?.autoBrightness ?? false,
   });
+  await RemixCore.setScreenHold({ enabled: false });
   await actions.invoke("device.screen.setKeepOn", {
     enabled: manifest.screen?.keepOn ?? false,
   });
@@ -35,8 +28,8 @@ export async function applyProjectPolicy(
     orientation: manifest.screen?.orientation ?? "portrait",
   });
   await RemixCore.setSoftInputMode({
-    adjust: keyboard.nativeAdjust ? keyboard.adjust : "nothing",
-    state: keyboard.state,
+    adjust: keyboard?.adjust ?? "resize",
+    state: keyboard?.state ?? "unspecified",
   });
   if (manifest.screen?.timeout !== undefined) {
     await actions.invoke("device.screen.setTimeout", {
@@ -55,15 +48,15 @@ export async function applyProjectPolicy(
 export async function clearProjectPolicy(
   actions: ProjectActionClient,
 ): Promise<void> {
-  await actions.invoke("device.vibration.stop");
-  await RemixCore.setKioskMode({ enabled: false });
+  await actions.invoke("device.vibration.stop").catch(console.warn);
+  await RemixCore.setKioskMode({ enabled: false }).catch(console.warn);
   await actions.invoke("device.input.captureBack", { enabled: false });
   await actions.invoke("device.input.captureKeys", { keys: [] });
   await actions.invoke("device.screen.setOrientation", {
     orientation: "unspecified",
   });
   await RemixCore.setSoftInputMode({
-    adjust: "nothing",
+    adjust: "resize",
     state: "unspecified",
   });
   await actions.invoke("device.screen.setTimeout", { timeout: null });
@@ -76,14 +69,4 @@ function withHostAdminKeys(
   keys: RemixKeyEvent["key"][],
 ): RemixKeyEvent["key"][] {
   return Array.from(new Set([...keys, "VOLUME_UP", "VOLUME_DOWN"]));
-}
-
-export function resolveHostKeyboardPolicy(
-  manifest: RemixProjectManifest,
-): HostKeyboardPolicy {
-  return {
-    adjust: manifest.screen?.keyboard?.adjust ?? "resize",
-    nativeAdjust: manifest.screen?.keyboard?.nativeAdjust ?? false,
-    state: manifest.screen?.keyboard?.state ?? "unspecified",
-  };
 }

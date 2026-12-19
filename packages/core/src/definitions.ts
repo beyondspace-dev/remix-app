@@ -16,6 +16,13 @@ export interface RemixDevicePolicyState {
   lockTaskActive: boolean;
 }
 
+export interface RemixHostInfo {
+  hostVersion?: string;
+  /** Missing on Android 7, which cannot report the WebView package. */
+  webViewVersion?: string;
+  webViewPackage?: string;
+}
+
 export interface RemixBatteryStatus {
   level: number;
   charging: boolean;
@@ -44,6 +51,13 @@ export interface RemixMediaVolume {
   volume: number;
 }
 
+export interface RemixCoreCamera {
+  id: string;
+  facing?: "front" | "back";
+  autoFocus: boolean;
+  label: string;
+}
+
 export interface RemixKioskResult {
   active: boolean;
   permitted: boolean;
@@ -61,6 +75,7 @@ export interface RemixInstallProjectPackageResult {
 }
 
 export interface RemixProjectConstantState {
+  metadata?: Record<string, unknown>;
   id: string;
   required: boolean;
   hasDefault: boolean;
@@ -76,22 +91,19 @@ export interface RemixProjectConfigurationBase {
   constants: RemixProjectConstantState[];
 }
 
-export interface RemixProjectConfigurationReady
-  extends RemixProjectConfigurationBase {
+export interface RemixProjectConfigurationReady extends RemixProjectConfigurationBase {
   status: "ready";
   manifest: Record<string, unknown>;
   missing: [];
 }
 
-export interface RemixProjectConfigurationRequired
-  extends RemixProjectConfigurationBase {
+export interface RemixProjectConfigurationRequired extends RemixProjectConfigurationBase {
   status: "needsConfiguration";
   missing: string[];
 }
 
 export type RemixProjectConfiguration =
-  | RemixProjectConfigurationReady
-  | RemixProjectConfigurationRequired;
+  RemixProjectConfigurationReady | RemixProjectConfigurationRequired;
 
 export type RemixScreenOrientation =
   | "portrait"
@@ -106,11 +118,7 @@ export type RemixScreenOrientation =
 export type RemixKeyboardAdjust = "resize" | "pan" | "nothing";
 
 export type RemixKeyboardState =
-  | "unspecified"
-  | "hidden"
-  | "alwaysHidden"
-  | "visible"
-  | "alwaysVisible";
+  "unspecified" | "hidden" | "alwaysHidden" | "visible" | "alwaysVisible";
 
 export interface RemixLaunchProjectInstall {
   path?: string;
@@ -126,12 +134,11 @@ export interface RemixPickedProjectPackage {
 }
 
 export type RemixCoreMqttConnectionState =
-  | "connecting"
-  | "connected"
-  | "reconnecting"
-  | "disconnected";
+  "connecting" | "connected" | "reconnecting" | "disconnected";
 
 export interface RemixCoreMqttStatus {
+  ready?: boolean;
+  subscriptionState?: "ready" | "idle" | "subscribing" | "failed";
   connection: string;
   state: RemixCoreMqttConnectionState;
   revision: number;
@@ -158,7 +165,39 @@ export interface RemixCoreNativeActionRequest {
   args: Record<string, unknown>;
 }
 
+export interface ManagementCommand {
+  id: string;
+  type: string;
+  channel: "host" | "project";
+  runtimeId: string;
+  projectId: string | null;
+  sessionId: string | null;
+  sessionRevision?: number;
+  issuedAt: number;
+  expiresIn: number;
+  args: Record<string, unknown>;
+}
+
 export interface RemixCorePlugin {
+  recoveryOptions(options: {
+    watchdog?: boolean;
+    boot?: boolean;
+  }): Promise<{ watchdog: boolean; boot: boolean }>;
+  adminAccess(options: { change?: boolean }): Promise<{ granted: boolean }>;
+  projectSlot(options: {
+    operation: "begin" | "confirm" | "failed" | "rollback" | "status";
+  }): Promise<{ restored: boolean; available: boolean }>;
+  managementUpdate(data: Record<string, unknown>): Promise<void>;
+  managementComplete(data: {
+    id: string;
+    result?: unknown;
+    error?: string;
+  }): Promise<void>;
+  addListener(
+    eventName: "managementCommand",
+    listener: (command: ManagementCommand) => void,
+  ): Promise<PluginListenerHandle>;
+  setScreenHold(options: { enabled: boolean }): Promise<void>;
   setSystemUiMode(options: {
     immersive: boolean;
     hideSystemBars: boolean;
@@ -169,6 +208,7 @@ export interface RemixCorePlugin {
   }): Promise<void>;
   setKioskMode(options: { enabled: boolean }): Promise<RemixKioskResult>;
   getDevicePolicyState(): Promise<RemixDevicePolicyState>;
+  getHostInfo(): Promise<RemixHostInfo>;
   getBatteryStatus(): Promise<RemixBatteryStatus>;
   getNetworkStatus(): Promise<RemixNetworkStatus>;
   getScreenStatus(): Promise<RemixScreenStatus>;
@@ -182,19 +222,24 @@ export interface RemixCorePlugin {
   startKeyboardStatusUpdates(): Promise<void>;
   stopKeyboardStatusUpdates(): Promise<void>;
   getMediaVolume(): Promise<RemixMediaVolume>;
+  getCameras(): Promise<{ cameras: RemixCoreCamera[] }>;
   executeAction(options: {
     type: string;
     args?: Record<string, unknown>;
   }): Promise<void>;
-  setProjectRuntimeState(options: { mounted: boolean }): Promise<void>;
+  setProjectRuntimeState(options: {
+    mounted: boolean;
+    status?: string;
+    runtimeId?: string;
+    projectId?: string;
+    version?: string;
+  }): Promise<void>;
   completeWebAction(options: {
     requestId: string;
     status: "completed" | "failed";
     error?: string;
   }): Promise<void>;
-  getMqttStatus(options: {
-    connection: string;
-  }): Promise<RemixCoreMqttStatus>;
+  getMqttStatus(options: { connection: string }): Promise<RemixCoreMqttStatus>;
   getMqttStatuses(): Promise<RemixCoreMqttStatuses>;
   installProjectPackage(options: {
     path: string;
@@ -205,6 +250,7 @@ export interface RemixCorePlugin {
     projectId: string;
     revision: number;
     overrides: Record<string, string>;
+    preserveSensitive?: boolean;
   }): Promise<RemixProjectConfigurationReady>;
   consumeLaunchProjectInstall(): Promise<RemixLaunchProjectInstall>;
   pickProjectPackage(): Promise<RemixPickedProjectPackage>;

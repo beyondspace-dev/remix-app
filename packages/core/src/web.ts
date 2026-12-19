@@ -4,10 +4,12 @@ import type {
   RemixBatteryStatus,
   RemixCorePlugin,
   RemixDevicePolicyState,
+  RemixHostInfo,
   RemixInstalledProject,
   RemixInstallProjectPackageResult,
   RemixKeyboardStatus,
   RemixLaunchProjectInstall,
+  RemixCoreCamera,
   RemixMediaVolume,
   RemixCoreMqttStatus,
   RemixCoreMqttStatuses,
@@ -20,6 +22,19 @@ import type {
 } from "./definitions.js";
 
 export class RemixCoreWeb extends WebPlugin implements RemixCorePlugin {
+  async recoveryOptions() {
+    return { watchdog: false, boot: false };
+  }
+  async adminAccess() {
+    return { granted: true };
+  }
+  async projectSlot() {
+    return { restored: false, available: false };
+  }
+  async managementUpdate(): Promise<void> {}
+  async managementComplete(): Promise<void> {}
+  async setScreenHold(): Promise<void> {}
+
   async setSystemUiMode(): Promise<void> {}
 
   async setSoftInputMode(): Promise<void> {}
@@ -36,6 +51,10 @@ export class RemixCoreWeb extends WebPlugin implements RemixCorePlugin {
       lockTaskPermitted: false,
       lockTaskActive: false,
     };
+  }
+
+  async getHostInfo(): Promise<RemixHostInfo> {
+    return {};
   }
 
   async getBatteryStatus(): Promise<RemixBatteryStatus> {
@@ -79,6 +98,10 @@ export class RemixCoreWeb extends WebPlugin implements RemixCorePlugin {
 
   async stopKeyboardStatusUpdates(): Promise<void> {}
 
+  async getCameras(): Promise<{ cameras: RemixCoreCamera[] }> {
+    return { cameras: [] };
+  }
+
   async getMediaVolume(): Promise<RemixMediaVolume> {
     return { volume: 1 };
   }
@@ -116,7 +139,9 @@ export class RemixCoreWeb extends WebPlugin implements RemixCorePlugin {
   }
 
   async getActiveProjectConfiguration(): Promise<RemixProjectConfiguration> {
-    throw new Error("Active project configuration is only available on Android.");
+    throw new Error(
+      "Active project configuration is only available on Android.",
+    );
   }
 
   async setActiveProjectConstants(): Promise<RemixProjectConfigurationReady> {

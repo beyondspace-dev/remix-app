@@ -1,5 +1,45 @@
 # @remixapp/core
 
+## 0.5.0
+
+### Minor Changes
+
+- 0ee3fab: Add `screen.designWidth`, which lays out the project at a fixed width and scales it to fill the screen, so sizes from a design file can be used as they are. Add `context.device.screen.getPixelRatio()` for sizing a canvas under that scale.
+
+  Ignore the Android font size setting, so text keeps the size written in CSS.
+
+- cf2df43: Rearrange the dev page into device controls, a resizable project preview, and a project panel with a log. `remix-cli dev --open` now opens a separate Chrome or Edge window that turns mouse input into touch input.
+
+  Rearrange the Host admin panel and show the Host and WebView versions.
+
+- a63ccbe: Open the main camera that can focus when a device has several cameras on the same side, instead of the ultra wide lens the WebView may prefer. Add `context.device.camera.list()` and the `id` option of `attach()` to open a specific camera.
+
+  Kill the WebView process when a project stops responding, so the automatic restart also recovers from an endless loop. A crashed WebView process now restarts the project instead of closing the Host.
+
+  Send the device clock with every heartbeat and stamp Desktop Manager commands with it, so devices whose clock has drifted accept commands.
+
+- 75912c3: Add the optional `context.flow()`, which defines a named set of states and releases the sounds, timers, subscriptions, camera, vibration, brightness and keep-awake requests of a state when the project leaves it. Several flows run independently. Operators can see and change the current states from the Host panel and Desktop Manager.
+
+  Add `@remixapp/sdk/svelte` with `reactive()`, which makes the current state of a flow reactive in Svelte 5.
+
+- 585c302: Run every project mount in its own iframe document on both the Android Host and the dev server. Resetting a project now discards its listeners, timers, module state and browser resources, and projects may use `document`, `window` and `document.body` directly.
+
+  Block and report `context` calls made after a project has stopped, and release native listeners that previously kept every past mount in memory.
+
+  Handle `screen.keyboard.adjust` natively and remove `screen.keyboard.nativeAdjust`.
+
+- fb9b7e3: Rebuild `context.audio` on Web Audio. `play()` now returns a sound with an `ended` promise and its own pause, volume, fade and stop controls, and gain can exceed the original level. Only files passed to `preload()` are decoded and kept in memory; the `unload` option releases them after playback (the default), on reset or never, and `unload()` releases them directly. The path-based `pause`, `resume`, `fadeIn` and `fadeOut` methods are removed.
+
+  Add `context.device.screen.keepAwake()`, which counts requests and turns the screen back on when the power button turns it off.
+
+  Add `context.device.camera.attach()`, which reconnects the camera after the screen turns back on and turns it off with its video element or project.
+
+- 8005178: Support standalone npm project creation on Windows and package Desktop Manager with a matching Android Host.
+
+  Add runtime API 6 with managed device telemetry and commands, sessions, scoped storage, audio and browser simulation. Verify project startup after ADB installation, protect operator access and restore the previous project on failed replacement.
+
+- f8cb2f7: Report the device's WebView version to Desktop Manager, which now points out devices with an outdated WebView and how to update them.
+
 ## 0.4.0
 
 ### Minor Changes

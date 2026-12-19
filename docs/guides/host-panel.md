@@ -18,6 +18,8 @@ context.host.panel
 
 Host panel은 project container 밖의 Host UI입니다. project code가 DOM selector로 직접 접근하지 않고 context API를 사용합니다.
 
+`context.flow()`로 정의한 진행 단계는 별도 영역에 자동으로 표시됩니다. 단계 이동 버튼을 직접 만들 필요가 없습니다. 자세한 내용은 [flow로 단계 관리](flow.md)를 참고하세요.
+
 ## 상태 목록 설정
 
 ```ts
@@ -137,7 +139,7 @@ Host는 project reset, 교체 또는 stop 시 project-owned status와 button을 
 
 실행 중 특정 mode가 끝나 panel을 먼저 숨기고 싶을 때만 `remove()` 또는 `clear()`를 호출합니다.
 
-panel button의 callback에 연결한 외부 client나 timer가 있다면 해당 외부 resource는 project cleanup에서 별도로 해제합니다. Host가 panel DOM을 지우는 것과 callback이 참조한 외부 resource 수명은 같지 않습니다.
+종료된 회차에서 panel을 변경하는 호출은 무시되므로 새 회차의 panel을 덮어쓰지 않습니다.
 
 ## nativeEvents에서 panel 사용
 

@@ -3,3 +3,4 @@ dist/
 .codex/
 .env
 .remix/
+.unslop-anything/wiring.json

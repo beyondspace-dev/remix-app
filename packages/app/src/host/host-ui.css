@@ -1,126 +1,282 @@
 [data-host-admin] {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  --bg: #1a1816;
+  --panel: #211f1d;
+  --panel-2: #302e2b;
+  --text: #f6f1ed;
+  --sub: #bab5ad;
+  --accent: #fff890;
+  --line: #47443f;
+  --control: #65615b;
+  --bad: #ffa598;
+  --radius: 6px;
+  --gutter: 20px;
+
   width: 100%;
-  gap: 12px;
-  padding: 24px;
-  text-align: center;
+  height: 100%;
   overflow-y: auto;
+  scroll-padding-top: 100px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  padding-bottom: var(--host-safe-bottom, env(safe-area-inset-bottom));
+  color-scheme: dark;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    16px/1.45 system-ui,
+    sans-serif;
+}
 
-  hr {
-    width: 100%;
+[data-host-admin] h1,
+[data-host-admin] h2,
+[data-host-admin] p,
+[data-host-admin] dl,
+[data-host-admin] dd {
+  margin: 0;
+}
+
+[data-host-admin] h1 {
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+[data-host-admin] h2 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sub);
+}
+
+[data-host-admin] header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: calc(12px + var(--host-safe-top, env(safe-area-inset-top))) var(--gutter) 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+[data-host-admin]:has([data-reset]:disabled) [data-close] {
+  display: none;
+}
+
+[data-host-admin] .title {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-host-status] {
+  font-size: 14px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+
+[data-host-admin] .notice {
+  padding: 12px var(--gutter);
+  border-left: 2px solid currentColor;
+  background: var(--panel-2);
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+
+[data-host-admin] .notice:empty,
+[data-host-admin] .error:empty,
+[data-host-admin] .buttons:empty {
+  display: none;
+}
+
+[data-host-admin] section {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 20px var(--gutter);
+  border-bottom: 1px solid var(--line);
+}
+
+[data-host-admin] [hidden] {
+  display: none;
+}
+
+[data-host-admin] .project-panel:not(:has(button, dt)) {
+  display: none;
+}
+
+[data-host-admin] button,
+[data-host-admin] input,
+[data-host-admin] select {
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+
+[data-host-admin] button {
+  font-weight: 500;
+}
+
+[data-host-admin] button:active:not(:disabled) {
+  background: var(--panel-2);
+}
+
+[data-host-admin] button.primary,
+[data-host-admin] button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+[data-host-admin] button.primary:active:not(:disabled),
+[data-host-admin] button[aria-pressed="true"]:active:not(:disabled) {
+  background: #fffbc8;
+}
+
+[data-host-admin] button.primary:disabled {
+  border-color: var(--control);
+  background: transparent;
+  color: var(--text);
+}
+
+[data-host-admin] button.danger {
+  color: var(--bad);
+}
+
+[data-host-admin] button.ghost {
+  border-color: transparent;
+}
+
+[data-host-admin] button:disabled {
+  opacity: 0.48;
+}
+
+[data-host-admin] input,
+[data-host-admin] select {
+  width: 100%;
+  background: var(--panel);
+  accent-color: var(--accent);
+}
+
+[data-host-admin] :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[data-host-admin] .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+[data-host-admin] .main-actions button {
+  flex: 1;
+}
+
+[data-host-admin] .flows,
+[data-host-admin] .fields,
+[data-host-admin] form {
+  display: grid;
+  gap: 16px;
+}
+
+[data-host-admin] .flows strong {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+[data-host-admin] dl {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  gap: 8px 20px;
+}
+
+[data-host-admin] dt {
+  color: var(--sub);
+}
+
+[data-host-admin] dt,
+[data-host-admin] dd {
+  overflow-wrap: anywhere;
+}
+
+[data-host-admin] details + details {
+  margin-top: -12px;
+  border-top: 1px solid var(--line);
+}
+
+[data-host-admin] details[open] {
+  padding-bottom: 12px;
+}
+
+[data-host-admin] [data-install-path] {
+  font: 14px/1.5 monospace;
+  user-select: text;
+}
+
+[data-host-admin] summary {
+  min-height: 48px;
+  padding: 12px 0;
+  color: var(--text);
+}
+
+[data-host-admin] .field {
+  display: grid;
+  gap: 8px;
+  color: var(--sub);
+}
+
+[data-host-admin] .field small {
+  display: block;
+  font-size: 14px;
+}
+
+[data-host-admin] .check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+
+[data-host-admin] .check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+}
+
+[data-host-admin] .error {
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 720px) {
+  [data-host-admin] {
+    --gutter: clamp(20px, 3vw, 36px);
   }
 
-  .buttons {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 10px;
-  }
-  button {
-    border: 0;
-    border-radius: 5px;
-    background: #fdfeff;
-    color: #121314;
-    cursor: pointer;
-    font: inherit;
-    font-weight: 700;
-    padding: 6px 10px;
-
-    &:disabled {
-      opacity: 0.6;
-    }
-  }
-  button[data-exit-app] {
-    background-color: #f62e2e;
+  [data-host-admin] header {
+    padding-inline: max(
+      var(--gutter),
+      calc((100% - 1280px) / 2 + var(--gutter))
+    );
   }
 
-  h1,
-  p {
-    margin: 0;
-  }
-
-  .status {
+  [data-host-admin] .columns {
     display: grid;
-    grid-template-columns: repeat(2, auto);
-    justify-content: center;
-    gap: 5px 10px;
-
-    & > div {
-      line-break: anywhere;
-      text-align: right;
-
-      &:nth-of-type(odd) {
-        font-weight: 900;
-      }
-      &:nth-of-type(even) {
-        white-space: pre-wrap;
-        text-align: left;
-      }
-    }
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 1280px;
+    margin-inline: auto;
+    min-height: calc(100% - 80px);
   }
 
-  details {
-    width: 100%;
-    border: 1px solid #fdfeff;
-    border-radius: 5px;
-    padding: 5px 8px;
-
-    summary {
-      text-align: left;
-      font-weight: 700;
-    }
-
-    &[open] {
-      summary {
-        margin-bottom: 10px;
-      }
-    }
-  }
-
-  .project-constants {
-    width: min(100%, 640px);
-
-    h2 {
-      margin: 0 0 12px;
-    }
-
-    form,
-    .project-constants-fields {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    label {
-      display: grid;
-      grid-template-columns: minmax(120px, 1fr) minmax(180px, 2fr);
-      align-items: center;
-      gap: 10px;
-      text-align: left;
-    }
-
-    input {
-      min-width: 0;
-      border: 1px solid #fdfeff;
-      border-radius: 5px;
-      background: #121314;
-      color: #fdfeff;
-      font: inherit;
-      padding: 8px;
-    }
-
-    small {
-      display: block;
-      opacity: 0.75;
-      font-weight: 400;
-    }
-
-    .project-constants-error {
-      min-height: 1.2em;
-      color: #ff8c8c;
-    }
+  [data-host-admin] .columns > div + div {
+    border-left: 1px solid var(--line);
   }
 }

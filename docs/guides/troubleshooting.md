@@ -262,27 +262,25 @@ Host는 `src/style.css` load를 기다린 뒤 module을 import합니다. unpacke
 
 Host admin error와 WebView Console stack을 함께 확인합니다. `mount` 초기화를 단계별로 나누고, network/resource 작업의 Promise rejection을 처리합니다.
 
-새 package directory가 active로 교체된 뒤 load가 실패해도 자동 functional rollback은 제공되지 않습니다. 검증된 package를 다시 deploy하거나 Host import UI로 교체합니다.
+배포 결과가 rolledBack이면 직전 정상 프로젝트가 복원되었습니다. Host 로그에서 실패 원인을 확인하세요. 이전 버전이 없으면 검증된 패키지를 다시 배포합니다.
 
 ## lifecycle과 정리
 
 ### reset 후 handler가 두 번 실행됨
 
-대부분 context 밖의 listener나 timer를 cleanup하지 않은 경우입니다.
+회차마다 iframe이 새로 만들어지므로 이전 회차의 listener와 timer는 남지 않습니다. 같은 회차 안에서 handler를 두 번 등록했는지, `window.parent`나 `window.top`에 listener를 등록했는지 확인합니다.
 
-확인할 것:
+### `Blocked late project call` 또는 `AbortError`
 
-- `window`/`document.addEventListener`
-- `setInterval`과 recursive timeout
-- observer
-- external store/emitter subscription
-- WebSocket/EventSource
+이미 종료된 회차가 `context`를 호출하여 Host가 차단한 것입니다. 새 회차에는 영향이 없습니다. console의 stack에서 호출 위치를 찾아, 기다리던 작업에 `context.lifecycle.signal`을 넘기거나 `context.lifecycle.setTimeout()`을 사용합니다.
 
-`context.events` 구독은 Host가 자동 정리하므로 장기 구독을 별도 배열로 관리할 필요가 없습니다. 조기 해제 용도가 아니라면 중복 unsubscribe보다 외부 resource cleanup을 먼저 확인합니다.
+### `Unmount timed out`
 
-### cleanup 오류로 reset 실패
+cleanup이 3초 안에 끝나지 않아 Host가 기다리지 않고 종료한 것입니다. cleanup에서는 응답을 오래 기다리는 작업을 피합니다.
 
-cleanup을 idempotent하게 만들고 이미 닫힌 resource를 다시 닫아도 실패하지 않게 처리합니다. 하나의 resource 정리 실패가 나머지 project-owned resource 정리를 막지 않도록 필요한 곳에서 개별 오류를 처리합니다.
+### 저절로 reset됨
+
+`Project document navigated` 경고가 있으면 project가 `location.reload()`, link 또는 form 제출로 자기 문서를 이동한 것입니다. link와 form의 기본 동작을 막고, 다시 시작할 때는 `context.project.reset()`을 사용합니다.
 
 ## 기기 기능
 
@@ -303,7 +301,7 @@ system setting 권한과 Device Owner 상태를 확인합니다. app window brig
 
 ### keyboard layout이 이중으로 움직임
 
-`screen.keyboard.nativeAdjust`와 project 자체 resize/pan 코드를 함께 확인합니다. 기본 mode에서는 Host JavaScript layout이 `adjust`를 처리합니다. native adjust를 켜면 Android가 layout을 조정하므로 project의 추가 보정을 중복 적용하지 않습니다.
+`screen.keyboard.adjust`가 `resize`나 `pan`이면 Android가 이미 화면을 조정합니다. `device:status:keyboard`의 `height`로 project가 직접 보정하려면 `adjust`를 `nothing`으로 설정합니다.
 
 ## MQTT
 

@@ -7,6 +7,7 @@ import {
 import {
   type EventBus,
   type LazyStatusChannel,
+  type ProjectViewport,
   type SubscriptionScope,
 } from "@remixapp/runtime";
 import type {
@@ -21,6 +22,7 @@ import type {
 
 import { createMqttContext, toMqttStatus } from "./mqtt-context.js";
 import type { ProjectActionClient } from "./action-client.js";
+import { listenNative, type NativeListenerHandle } from "./native-listener.js";
 import {
   createKeyboardContext,
   createStatusContext,
@@ -37,10 +39,11 @@ export async function bindNativeProjectEvents(
   subscriptions: SubscriptionScope,
   events: EventBus,
   actions: ProjectActionClient,
-  onKey: ((event: RemixKeyEvent) => void) | undefined,
+  onKey: ((event: RemixKeyEvent) => boolean) | undefined,
+  viewport: ProjectViewport,
 ): Promise<NativeProjectEventBindings> {
   const status = createStatusContext(subscriptions);
-  const keyboard = createKeyboardContext(subscriptions);
+  const keyboard = createKeyboardContext(subscriptions, viewport);
 
   events.bindSource("device:status:battery", status.battery);
   events.bindSource("device:status:network", status.network);
@@ -54,7 +57,7 @@ export async function bindNativeProjectEvents(
     "device:key",
     (listener) => RemixCore.addListener("device:key", listener),
     (event) => {
-      onKey?.(event);
+      if(onKey?.(event)) return;
       events.emit("device:key", event);
     },
   );
@@ -156,7 +159,7 @@ async function registerNativeForwarder<T>(
   listener: (event: T) => void,
 ): Promise<void> {
   try {
-    const handle = await listen(listener);
+    const handle = await listenNative(listen, listener);
     subscriptions.add(() => handle.remove());
   } catch (error) {
     reportNativeEventError(eventName, error);
@@ -170,7 +173,7 @@ function subscribeToNativeEvent<T>(
   listener: (event: T) => void,
 ): NativeEventSubscription {
   let active = true;
-  const handle = listen((event) => {
+  const handle = listenNative(listen, (event: T) => {
     if (active) {
       listener(event);
     }
@@ -194,7 +197,7 @@ interface NativeEventSubscription {
 
 type NativeListen<T> = (
   listener: (event: T) => void,
-) => Promise<{ remove(): Promise<void> }>;
+) => Promise<NativeListenerHandle>;
 
 function toMqttMessage(message: RemixCoreMqttMessageEvent): RemixMqttMessage {
   return {

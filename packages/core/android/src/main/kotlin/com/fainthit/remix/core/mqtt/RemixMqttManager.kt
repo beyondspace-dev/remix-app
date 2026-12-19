@@ -98,7 +98,8 @@ class RemixMqttManager(
             config.clientId,
             MemoryPersistence(),
         )
-        private var stopped = false
+        @Volatile private var stopped = false
+        private val subscriptionEpoch = java.util.concurrent.atomic.AtomicLong()
         @Volatile
         private var connecting = false
         private var retry: ScheduledFuture<*>? = null
@@ -124,6 +125,7 @@ class RemixMqttManager(
             }
 
             stopped = true
+            subscriptionEpoch.incrementAndGet()
             connecting = false
             retry?.cancel(false)
             retry = null
@@ -176,8 +178,9 @@ class RemixMqttManager(
             retry?.cancel(false)
             retry = null
             connecting = false
-            updateStatus("connected")
-            subscribeConfiguredTopics()
+            val epoch = subscriptionEpoch.incrementAndGet()
+            if (config.subscriptions.isEmpty()) updateStatus("connected", subscription = "ready")
+            else subscribeConfiguredTopics(epoch)
         }
 
         override fun connectionLost(cause: Throwable?) {
@@ -186,6 +189,7 @@ class RemixMqttManager(
             }
 
             connecting = false
+            subscriptionEpoch.incrementAndGet()
             updateStatus(
                 if (config.reconnect) "reconnecting" else "disconnected",
                 safeReason(cause),
@@ -273,29 +277,32 @@ class RemixMqttManager(
             )
         }
 
-        private fun subscribeConfiguredTopics() {
-            if (config.subscriptions.isEmpty()) {
-                return
-            }
-
+        private fun subscribeConfiguredTopics(epoch:Long) {
+            fun current() = !stopped && subscriptionEpoch.get()==epoch && client.isConnected
+            if(!current()) return
+            updateStatus("connected", subscription="subscribing")
             val filters = config.subscriptions.map { it.filter }.toTypedArray()
             val qos = config.subscriptions.map { it.qos }.toIntArray()
-
+            fun failure() {
+                if(!current()) return
+                updateStatus("connected","Subscription failed","failed")
+                if(config.reconnect) retryExecutor.schedule({ subscribeConfiguredTopics(epoch) },5,TimeUnit.SECONDS)
+            }
             try {
                 client.subscribe(filters, qos, null, object : IMqttActionListener {
-                    override fun onSuccess(asyncActionToken: IMqttToken?) = Unit
-
-                    override fun onFailure(asyncActionToken: IMqttToken?, exception: Throwable?) {
-                        updateStatus("connected", "subscription failed: ${safeReason(exception)}")
+                    override fun onSuccess(token: IMqttToken?) {
+                        if(!current()) return
+                        val grants=token?.grantedQos
+                        if(grants==null || grants.size!=filters.size || grants.any { it !in 0..2 }) failure()
+                        else updateStatus("connected",subscription="ready")
                     }
+                    override fun onFailure(token: IMqttToken?, exception: Throwable?) = failure()
                 })
-            } catch (error: MqttException) {
-                updateStatus("connected", "subscription failed: ${safeReason(error)}")
-            }
+            } catch (error: MqttException) { failure() }
         }
 
-        private fun updateStatus(state: String, reason: String? = null) {
-            if (status.state == state && status.reason == reason) {
+        private fun updateStatus(state: String, reason: String? = null, subscription:String="idle") {
+            if (status.state == state && status.reason == reason && status.subscriptionState==subscription) {
                 return
             }
 
@@ -304,6 +311,8 @@ class RemixMqttManager(
                 state = state,
                 revision = nextRevision(),
                 reason = reason,
+                subscriptionState=subscription,
+                ready=state=="connected" && subscription=="ready",
             )
 
             status = next

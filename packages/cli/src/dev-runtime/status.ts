@@ -6,6 +6,7 @@ import type {
 } from "@remixapp/sdk";
 import {
   createMemoryStatusChannel,
+  type ProjectViewport,
   type RuntimeWritableStatus,
   type SubscriptionScope,
 } from "@remixapp/runtime";
@@ -13,6 +14,7 @@ import {
 import type { DeviceState } from "./types.js";
 
 export interface DevStatusContext {
+  simulated:{battery:RemixBatteryStatus;network:RemixNetworkStatus};
   battery: RuntimeWritableStatus<RemixBatteryStatus>;
   network: RuntimeWritableStatus<RemixNetworkStatus>;
   screen: RuntimeWritableStatus<RemixScreenStatus>;
@@ -24,24 +26,20 @@ export function createStatusContext(
   subscriptions: SubscriptionScope,
   deviceState: DeviceState,
 ): DevStatusContext {
+  const simulated:DevStatusContext["simulated"]={battery:{level:1,charging:true},network:{connected:navigator.onLine,type:navigator.onLine?"wifi":"none"}};
   return {
+    simulated,
     battery: createMemoryStatusChannel<RemixBatteryStatus>(
       subscriptions,
-      () => ({
-        level: 1,
-        charging: true,
-      }),
+      () => ({...simulated.battery}),
     ),
     network: createMemoryStatusChannel<RemixNetworkStatus>(
       subscriptions,
-      () => ({
-        connected: navigator.onLine,
-        type: navigator.onLine ? "unknown" : "none",
-      }),
+      () => ({...simulated.network}),
     ),
     screen: createMemoryStatusChannel<RemixScreenStatus>(subscriptions, () => ({
       interactive: document.visibilityState === "visible",
-      keepOn: deviceState.keepScreenOn,
+      keepOn: deviceState.keepScreenOn || deviceState.screenHold,
       autoBrightness: deviceState.autoBrightness,
       brightness: deviceState.brightness,
       timeout: deviceState.screenTimeout,
@@ -52,16 +50,14 @@ export function createStatusContext(
 
 export function createKeyboardContext(
   subscriptions: SubscriptionScope,
+  viewport: ProjectViewport,
 ): DevKeyboardContext {
   return createMemoryStatusChannel<RemixKeyboardStatus>(subscriptions, () => {
-    const viewport = window.visualViewport;
-    const height = viewport
-      ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+    const visible = window.visualViewport;
+    const height = visible
+      ? Math.max(0, window.innerHeight - visible.height - visible.offsetTop)
       : 0;
 
-    return {
-      visible: height > 0,
-      height: Math.round(height),
-    };
+    return viewport.toProjectKeyboard({ visible: height > 0, height });
   });
 }

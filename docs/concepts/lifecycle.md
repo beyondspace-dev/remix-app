@@ -1,6 +1,6 @@
 # 프로젝트 lifecycle
 
-remixApp project lifecycle은 package 설치, Host load, project `mount`, Android Activity pause/resume, reset 또는 교체에 따른 `unmount`로 구성됩니다. project cleanup과 context 자동 정리의 경계를 이해하면 reset과 hot reload에서도 남는 listener나 timer를 방지할 수 있습니다.
+remixApp project lifecycle은 package 설치, Host load, project `mount`, Android Activity pause/resume, reset 또는 교체에 따른 `unmount`로 구성됩니다. 각 mount는 전용 iframe 문서에서 실행되고 stop할 때 문서 전체가 폐기되므로, 이전 회차의 listener나 timer가 다음 회차에 남지 않습니다.
 
 ## lifecycle 개요
 
@@ -39,7 +39,7 @@ files/remix/projects/
 └─ previous/
 ```
 
-새 package를 staging에 unpack한 뒤 기존 active를 previous로 옮기고 staging을 active로 바꿉니다. slot 교체가 끝나면 previous는 삭제되고 native foreground runtime이 active manifest를 다시 읽습니다.
+새 package를 staging에 unpack한 뒤 기존 active를 previous로 옮기고 staging을 active로 바꿉니다. 이전 정상 프로젝트는 previous에 보존합니다. 새 프로젝트 실행을 확인하고, 실행에 실패하면 이전 슬롯과 기기 설정을 복원합니다. 필수 설정 입력 대기는 실패에서 제외합니다.
 
 이 단계는 project JavaScript가 실행되기 전입니다. package 교체 성공이 `mount()` 성공까지 의미하지는 않습니다.
 
@@ -54,14 +54,24 @@ Android Host의 project runtime은 다음 순서로 시작합니다.
 5. project별 subscription scope와 event bus를 만듭니다.
 6. native status, lifecycle, MQTT와 action bridge를 연결합니다.
 7. manifest의 project policy를 적용합니다.
-8. keyboard layout과 Shadow DOM mount host를 준비합니다.
-9. `src/style.css`를 load합니다.
-10. cache-buster가 붙은 `src/index.js`를 dynamic import합니다.
+8. project 전용 iframe 문서를 새로 만들고 `@remixapp/sdk/context`가 읽을 context를 연결합니다.
+9. iframe의 `<head>`에 `src/style.css`를 load합니다.
+10. cache-buster가 붙은 `src/index.js`를 iframe 안에서 dynamic import합니다.
 11. `mount(container, context)`를 await합니다.
 12. 반환값이 함수면 cleanup으로 보관합니다.
 13. native runtime에 mounted 상태를 알리고 `project:lifecycle: mounted`를 emit합니다.
 
-project는 Shadow DOM 안의 전용 `<section data-remix-project-mount>`에 mount됩니다. Host admin UI나 Host root를 직접 소유하지 않습니다.
+## project 문서
+
+`container`는 iframe `<body>` 안의 `<div data-remix-project-mount>`입니다. 이 iframe 문서 전체를 project가 소유합니다.
+
+- `document`, `window`, `document.body`에 자유롭게 접근하고 listener를 등록할 수 있습니다.
+- CSS의 `:root`, `html`, `body`, `@font-face`, `100vh`는 project 문서를 기준으로 적용됩니다. 기본으로 `body`의 margin은 `0`이고 `container`는 화면 높이를 채웁니다.
+- `document.body`에 modal이나 portal을 추가해도 stop할 때 함께 제거됩니다.
+- `window.parent`와 `window.top`은 Host 문서입니다. 접근하거나 값을 저장하지 마세요. Host에 남긴 참조는 이전 회차의 메모리를 붙잡습니다.
+- `location.reload()`나 다른 주소로 이동하면 Host가 감지하여 project를 reset합니다. 다시 시작할 때는 `context.project.reset()`을 사용합니다.
+
+context가 돌려주는 값과 오류는 Host 문서에서 만들어집니다. `error instanceof Error`나 `payload instanceof Uint8Array`는 `false`가 될 수 있으므로 `error.name`, `ArrayBuffer.isView(payload)`로 구분합니다.
 
 ## mount 계약
 
@@ -103,7 +113,7 @@ export const mount: RemixAppMount = async (container) => {
 };
 ```
 
-`mount`가 reject하거나 throw하면 project start가 실패하고 Host는 생성된 context subscription, policy, style과 mount host를 정리한 뒤 오류를 표시합니다.
+`mount`가 reject하거나 throw하면 project start가 실패하고 Host는 생성된 iframe, context subscription과 policy를 정리한 뒤 오류를 표시합니다.
 
 ## Android Activity lifecycle
 
@@ -135,14 +145,21 @@ project reset, 교체 또는 Host exit 시 다음 순서로 stop합니다.
 2. native runtime mounted state를 `false`로 바꿉니다.
 3. `project:lifecycle`의 `destroyed`를 emit합니다.
 4. `context.lifecycle`을 취소합니다.
-5. project `mount`가 반환한 cleanup을 await합니다.
-6. context subscription scope를 일괄 정리합니다.
-7. keyboard layout을 dispose합니다.
+5. project `mount`가 반환한 cleanup을 최대 3초 동안 await합니다. 이때까지는 context를 사용할 수 있습니다.
+6. context를 차단하고 iframe을 제거합니다.
+7. context subscription scope를 일괄 정리합니다.
 8. kiosk, input, orientation, keyboard, timeout, system UI와 screen policy를 해제합니다.
 9. project가 만든 Host panel 내용을 지웁니다.
-10. project stylesheet와 mount container 내용을 제거합니다.
 
-cleanup이 throw하더라도 Host는 `finally` chain을 통해 context와 Host-owned 자원 정리를 계속 시도합니다. project cleanup error 자체는 여전히 호출한 reset/stop 흐름의 실패 원인이 될 수 있으므로 cleanup은 반복 호출에 안전하고 가능한 한 실패하지 않게 작성합니다.
+cleanup이 throw하거나 3초 안에 끝나지 않아도 Host는 오류를 기록하고 나머지 단계를 계속 실행합니다.
+
+### 종료된 회차의 호출
+
+6단계 이후 이전 회차의 `context`를 호출하면 기기나 새 회차에 영향을 주지 않습니다.
+
+- `device`, `mqtt`, `project.reset()`의 Promise는 `AbortError`로 reject됩니다. 처리하지 않아도 unhandled rejection은 발생하지 않습니다.
+- `host.panel`과 `events.on()`은 아무 일도 하지 않습니다.
+- 차단된 호출은 회차마다 API별로 한 번 console에 경고로 남습니다. Android Host에서는 관리 로그에도 `Blocked late project call: <API>`로 기록됩니다.
 
 ## 자동 정리되는 것
 
@@ -151,37 +168,38 @@ Host project scope가 소유하므로 unmount 시 자동으로 정리됩니다.
 - `context.events.on()` 구독
 - `context.lifecycle.setTimeout()`과 `setInterval()` timer
 - `context.lifecycle.signal`을 사용하는 취소 가능 작업
+- `context.flow()`로 만든 flow와 현재 상태가 시작한 작업
 - 해당 event source가 연 status listener와 native plugin listener
 - project-owned Host panel 내용
-- Host가 load한 `src/style.css`
-- project mount container의 DOM
+- `context.audio`로 재생한 소리, `screen.keepAwake()` 요청, `device.camera.attach()`로 연 카메라
 - manifest 및 runtime 호출로 적용된 project policy
-- Host keyboard layout helper
+- iframe 문서와 그 안의 DOM, style, module 변수
+- `window`/`document` listener, `setTimeout()`, `setInterval()`, `requestAnimationFrame` loop
+- observer, WebSocket, EventSource, AudioContext와 iframe 안에서 재생한 media
 
-프로젝트가 실행되는 동안 계속 필요한 context event 구독을 cleanup에 따로 모을 필요는 없습니다.
+프로젝트가 실행되는 동안 계속 필요한 자원을 해제하려고 cleanup에 따로 모을 필요는 없습니다.
 
 ## 프로젝트가 직접 정리할 것
 
-context 밖에서 project code가 만든 자원은 Host subscription scope에 등록되지 않습니다.
+iframe을 제거해도 자동으로 끝나지 않거나 종료 전에 할 일이 있을 때만 cleanup을 반환합니다.
 
-- `window`/`document` global listener
-- `window.setInterval()`, `window.setTimeout()`, `requestAnimationFrame` loop
-- WebSocket, EventSource, 직접 생성한 MQTT client
-- external store/event emitter subscription
-- observer (`ResizeObserver`, `MutationObserver`, `IntersectionObserver`)
-- MediaStream, AudioContext 등 명시적 종료가 필요한 browser resource
+- 종료 시 저장하거나 외부로 보내야 하는 마지막 상태
+- 정상 종료 메시지가 필요한 외부 연결
+- `getUserMedia()`로 직접 연 microphone처럼 즉시 놓아야 하는 하드웨어
+- Worker, BroadcastChannel처럼 iframe 밖과 연결된 자원
 
 ```ts
 export const mount: RemixAppMount = (container, context) => {
-  context.events.on("device:key", handleDeviceKey); // Host가 자동 정리
+  context.events.on("device:key", handleDeviceKey); // 자동 정리
+  document.addEventListener("pointerdown", handlePointer); // 자동 정리
+  setInterval(updateClock, 1000); // 자동 정리
 
-  const observer = new ResizeObserver(layout);
-  observer.observe(container);
+  void context.device.camera.attach(video); // 자동 정리
 
-  context.lifecycle.setInterval(updateClock, 1000); // Host가 자동 정리
+  const microphone = navigator.mediaDevices.getUserMedia({ audio: true });
 
-  return () => {
-    observer.disconnect();
+  return async () => {
+    (await microphone).getTracks().forEach((track) => track.stop());
   };
 };
 ```
@@ -194,17 +212,17 @@ await context.project.reset();
 
 reset은 현재 base URL을 보관한 뒤 완전한 `stop()`과 `start()`를 실행합니다. 다음 값은 새로 만들어집니다.
 
-- mount container 내용
+- iframe 문서와 `window`
+- project module과 module-level state
 - `RemixAppContext`
 - event bus와 subscription scope
 - runtime status bridge
-- project module import URL의 cache-buster
 
-module-level state가 bundler/browser module cache 때문에 항상 초기화된다고 가정하지 마세요. reset의 확실한 초기화 경계는 `mount`가 만든 instance state와 cleanup된 외부 resource입니다. 완전한 초기 상태가 필요하면 mount 시 명시적으로 구성합니다.
+따라서 module 변수나 `window`에 저장한 값은 reset 때마다 초기 상태로 돌아갑니다. `localStorage`, IndexedDB, `context.storage`처럼 저장소에 쓴 값은 유지됩니다.
 
 ## browser dev와 HMR
 
-`remix-cli dev`에서 entry module이 HMR로 갱신되면 browser 개발 Host도 기존 project를 stop하고 새 module을 mount합니다. cleanup과 context subscription 자동 정리는 Android runtime과 같은 순서를 따릅니다.
+`remix-cli dev`에서 entry module이 HMR로 갱신되면 browser 개발 Host도 기존 project를 stop하고 새 iframe에서 mount합니다. iframe 격리, context 차단과 자동 정리는 Android runtime과 같은 코드와 순서를 사용합니다. CSS만 바뀌면 reset 없이 적용됩니다.
 
 browser dev의 pause/resume, native policy와 MQTT는 simulation 또는 unsupported 동작이므로 Android lifecycle 최종 검증을 대체하지 않습니다.
 

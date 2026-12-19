@@ -1,15 +1,26 @@
 import { RemixCore } from "@remixapp/core";
+import {
+  createCameraContext,
+  createScreenHold,
+  type ProjectViewport,
+} from "@remixapp/runtime";
 import type { RemixAppContext } from "@remixapp/sdk";
 import type { ProjectActionClient } from "./action-client.js";
 
 export function createDeviceContext(
   actions: ProjectActionClient,
+  signal: AbortSignal,
   status: RemixAppContext["device"]["status"],
   keyboard: RemixAppContext["device"]["keyboard"],
+  viewport: ProjectViewport,
 ): RemixAppContext["device"] {
   return {
     screen: {
+      getPixelRatio: viewport.getPixelRatio,
       wake: () => actions.invoke("device.screen.wake"),
+      keepAwake: createScreenHold(signal, (enabled) =>
+        RemixCore.setScreenHold({ enabled }),
+      ),
       setKeepOn: (enabled) =>
         actions.invoke("device.screen.setKeepOn", { enabled }),
       setAutoBrightness: (enabled) =>
@@ -47,5 +58,9 @@ export function createDeviceContext(
         }),
       stop: () => actions.invoke("device.vibration.stop"),
     },
+    camera: createCameraContext(
+      signal,
+      async () => (await RemixCore.getCameras()).cameras,
+    ),
   };
 }

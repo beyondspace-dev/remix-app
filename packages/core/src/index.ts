@@ -7,6 +7,7 @@ export const RemixCore = registerPlugin<RemixCorePlugin>("RemixCore", {
 });
 
 export type {
+  ManagementCommand,
   RemixCoreKeyEvent,
   RemixCoreMqttConnectionState,
   RemixCoreMqttMessageEvent,
@@ -15,6 +16,7 @@ export type {
   RemixCoreMqttStatuses,
   RemixCorePlugin,
   RemixDevicePolicyState,
+  RemixHostInfo,
   RemixInstalledProject,
   RemixInstallProjectPackageResult,
   RemixKeyboardAdjust,

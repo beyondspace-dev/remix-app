@@ -5,13 +5,18 @@ import { buildProject } from './build.js'
 import { devProject } from './dev.js'
 import { deployProject } from './deploy.js'
 import { RemixCliError } from './errors.js'
-import { AndroidToolsError } from '../android-tools/index.mjs'
 
 async function main(): Promise<void> {
   const [, , command, ...args] = process.argv
 
   if (!command || command === '--help' || command === '-h') {
     printHelp()
+    return
+  }
+
+  if (['devices', 'status', 'command', 'monitor', 'reset'].includes(command)) {
+    const { monitor } = await import('./monitor.js')
+    await monitor(command, args)
     return
   }
 
@@ -191,6 +196,10 @@ function printHelp(): void {
 
 Usage:
   remix-cli build [--cwd <path>] [--unpack]
+  remix-cli devices | status | monitor [--device <id> | --group <group>]
+  remix-cli command <type> [--project] [--args <json>] (--device <id> | --group <group>)
+  remix-cli reset (--device <id> | --group <group>)
+  Remote commands use REMIX_BROKER, REMIX_SITE, REMIX_USERNAME and REMIX_PASSWORD.
   remix-cli deploy [--cwd <path>] [--device <serial>] [--no-build] [--legacy]
   remix-cli dev [--cwd <path>] [--host [host]] [--port <port>] [--open]
 `)
@@ -199,7 +208,6 @@ Usage:
 main().catch((error: unknown) => {
   if (
     error instanceof RemixCliError ||
-    error instanceof AndroidToolsError ||
     error instanceof ManagerError
   ) {
     console.error(`Error: ${error.message}`)

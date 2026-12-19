@@ -39,8 +39,15 @@ Constant ID는 영문자로 시작해야 하며 이후에는 영문자, 숫자�
 | ---------- | --------- | ------- | ----------------------------------------------------------------- |
 | `default`  | `string`  | 없음    | 기기에 override가 저장되지 않았을 때 사용하는 값입니다.           |
 | `required` | `boolean` | `false` | default와 저장된 override가 모두 없으면 프로젝트 시작을 막습니다. |
+| `label`, `description`, `placeholder`, `group` | `string` | 없음 | 편집 화면에서 사용할 이름, 설명, 입력 예시와 그룹입니다. |
+| `type` | `string` | `string` | `string`, `number`, `boolean`, `select` 중 하나입니다. 저장값은 문자열입니다. |
+| `options` | 배열 | 없음 | select에서 선택 가능한 문자열 또는 `{value, label}` 목록입니다. |
+| `min`, `max` | `number` | 없음 | 숫자 범위 또는 문자열 길이를 제한합니다. |
+| `pattern` | `string` | 없음 | 문자열 전체가 일치해야 하는 정규식입니다. |
+| `allowEmpty` | `boolean` | `true` | 빈 문자열도 값으로 허용합니다. |
+| `sensitive` | `boolean` | `false` | 기기에서 입력을 가리고 원격 조회와 백업에서 값을 제외합니다. 저장값은 암호화되지 않습니다. |
 
-두 옵션은 모두 선택사항입니다. `default`가 있는 경우 `required: true`는 아무런 역할도 하지 않습니다.
+각 옵션은 선택사항입니다. 단, select에는 options가 필요합니다. `default`가 있는 경우 `required: true`는 아무런 역할도 하지 않습니다.
 
 값 결정 우선순위는 다음과 같습니다.
 
@@ -144,7 +151,7 @@ Host admin UI는 현재 프로젝트가 선언한 Constants를 표시합니다.
 
 ## 개발 환경 제한
 
-현재 `remix-cli dev`의 브라우저 Host는 기기별 Constants 저장과 required 설정 화면을 구현하지 않습니다. 개발 Context의 `context.constants`는 빈 읽기 전용 객체이며 Android Native의 template 치환도 모사하지 않습니다.
+`remix-cli dev`의 브라우저 Host에서 Constants를 편집하고 필수 설정을 확인할 수 있습니다. Android 저장소와 독립적입니다. [Desktop Manager](../guides/management.md)는 공개 설정만 백업하고 복원합니다. sensitive 항목은 기기에서 직접 편집합니다.
 이 기능은 추후 버전에서 추가 예정입니다.
 
 CLI는 source config의 Constant 정의와 template 참조 자체는 검증하지만, 기기별 값에 따른 최종 동작은 Android Host에서 확인해야 합니다.

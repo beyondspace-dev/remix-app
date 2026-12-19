@@ -1,0 +1,31 @@
+{
+  "name": "@remixapp/manager-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "vite build && node scripts/build-main.mjs",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json --noEmit",
+    "start": "electron .",
+    "installer": "node scripts/installer.mjs"
+  },
+  "dependencies": {
+    "mqtt": "^5.14.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/pretendard": "^5.2.2",
+    "@lucide/svelte": "^1.94.0",
+    "@remixapp/manager": "workspace:*",
+    "@sveltejs/vite-plugin-svelte": "^6.2.1",
+    "@types/node": "^24.0.0",
+    "electron": "^39.2.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.25.11",
+    "svelte": "^5.43.0",
+    "svelte-check": "^4.3.3",
+    "typescript": "^5.8.3",
+    "vite": "^7.3.8"
+  }
+}

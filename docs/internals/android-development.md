@@ -6,14 +6,14 @@
 
 Android Host는 다음 workspace를 함께 사용합니다.
 
-| 위치                              | 책임                                                                |
-| --------------------------------- | ------------------------------------------------------------------- |
-| `packages/app`                    | Capacitor web app, project loader, Host UI                          |
-| `packages/app/android`            | Android application project                                         |
-| `packages/core`                   | Capacitor plugin TypeScript 계약과 web fallback                     |
-| `packages/core/android`           | Kotlin native bridge, foreground service, MQTT, native event engine |
-| `scripts/android-dev.mjs`         | live-reload build와 기기 실행 자동화                                |
-| `scripts/install-android-app.mjs` | debug APK 설치와 실행                                               |
+| 위치                                     | 책임                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------- |
+| `packages/app`                           | Capacitor web app, project loader, Host UI                          |
+| `packages/app/android`                   | Android application project                                         |
+| `packages/core`                          | Capacitor plugin TypeScript 계약과 web fallback                     |
+| `packages/core/android`                  | Kotlin native bridge, foreground service, MQTT, native event engine |
+| `scripts/android/android-dev.ts`         | live-reload build와 기기 실행 자동화                                |
+| `scripts/android/install-android-app.ts` | debug APK 설치와 실행                                               |
 
 Android application ID와 main Activity는 다음과 같습니다.
 

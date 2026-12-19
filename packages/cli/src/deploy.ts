@@ -6,13 +6,10 @@ import path from "node:path";
 import {
   deployProject as deployProjectToDevice,
   deployProjectPackageLegacy,
-} from "@remixapp/manager";
-
-import {
-  listAndroidDevices,
+  listDevices,
   resolveAdb,
   selectAndroidDevice,
-} from "../android-tools/index.mjs";
+} from "@remixapp/manager";
 
 import { buildProject } from "./build.js";
 import { loadRemixConfig } from "./config.js";
@@ -29,7 +26,7 @@ export interface DeployOptions {
 export async function deployProject(options: DeployOptions): Promise<void> {
   const cwd = path.resolve(options.cwd);
   const adb = resolveAdb();
-  const devices = listAndroidDevices(adb);
+  const devices = listDevices(adb);
   const device = await selectAndroidDevice(devices, options.device);
   const packagePath =
     options.build === false
@@ -45,13 +42,14 @@ export async function deployProject(options: DeployOptions): Promise<void> {
   } else {
     const packageStat = await stat(packagePath);
     const sha256 = await hashFile(packagePath);
-    await deployProjectToDevice({
+    const status = await deployProjectToDevice({
       adbPath: adb,
       deviceSerial: device.serial,
       source: createReadStream(packagePath),
       size: packageStat.size,
       sha256,
     });
+    console.log("Host status:",status);
   }
 
   console.log(`Deployed ${packagePath} to ${device.serial}`);

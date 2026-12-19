@@ -13,7 +13,7 @@ export default defineConfig([
     clean: true,
     splitting: false,
     noExternal: ["@remixapp/manager", "@remixapp/runtime"],
-    external: ["@remixapp/sdk", "archiver", "vite"],
+    external: ["@remixapp/sdk", "archiver", "vite", "mqtt"],
   },
   {
     entry: {

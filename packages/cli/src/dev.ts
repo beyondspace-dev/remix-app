@@ -14,19 +14,34 @@ import {
 
 import { createProjectManifest } from "./build.js";
 import { loadRemixConfig, resolveViteConfig } from "./config.js";
+import { openDevBrowser, type DevBrowser } from "./dev-browser.js";
 import { relativeImport } from "./paths.js";
 
 export interface DevOptions {
   cwd: string;
   host?: string | boolean;
   port?: number;
+  /** Opens a separate browser window with touch input. */
   open?: boolean;
 }
+
+const FRAME_PATH = "/project-frame.html";
+const RESOURCES_EVENT = "remix:resources-changed";
+const FRAME_HTML = `<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <style>::-webkit-scrollbar { width: 0; height: 0; }</style>
+  </head>
+  <body></body>
+</html>
+`;
 
 interface DevPaths {
   cwd: string;
   devDir: string;
   devEntry: string;
+  projectEntry: string;
 }
 
 export async function devProject(options: DevOptions): Promise<ViteDevServer> {
@@ -55,20 +70,40 @@ export async function devProject(options: DevOptions): Promise<ViteDevServer> {
 
   const paths = getDevPaths(cwd);
   await fs.mkdir(paths.devDir, { recursive: true });
-  await fs.writeFile(
-    paths.devEntry,
-    createDevEntry(paths, config, entryFile, styleFiles),
-    "utf8",
-  );
+  await Promise.all([
+    fs.writeFile(paths.devEntry, createDevEntry(paths, config), "utf8"),
+    fs.writeFile(
+      paths.projectEntry,
+      createProjectEntry(paths, entryFile, styleFiles),
+      "utf8",
+    ),
+  ]);
 
   const server = await createDevServer(paths, config.vite, options);
   installIndexMiddleware(server, paths);
+  watchResources(server, paths);
 
   await server.listen();
   server.printUrls();
   printDevHints(server);
-  bindShutdown(server);
+  bindShutdown(
+    server,
+    options.open ? await openServer(server, cwd) : undefined,
+  );
   return server;
+}
+
+async function openServer(
+  server: ViteDevServer,
+  cwd: string,
+): Promise<DevBrowser | undefined> {
+  const url = server.resolvedUrls?.local[0];
+  const browser = url && (await openDevBrowser(url, cwd));
+  if (browser) return browser;
+
+  console.log("Chrome or Edge was not found, so touch input is not available.");
+  server.openBrowser();
+  return undefined;
 }
 
 function getDevPaths(cwd: string): DevPaths {
@@ -78,6 +113,7 @@ function getDevPaths(cwd: string): DevPaths {
     cwd,
     devDir,
     devEntry: path.join(devDir, "main.ts"),
+    projectEntry: path.join(devDir, "project.ts"),
   };
 }
 
@@ -102,7 +138,7 @@ async function createDevServer(
   }
 
   if (options.open !== undefined) {
-    serverOptions.open = options.open;
+    serverOptions.open = false;
   }
 
   const requiredConfig: InlineConfig = {
@@ -119,16 +155,14 @@ async function createDevServer(
 
 function installIndexMiddleware(server: ViteDevServer, paths: DevPaths): void {
   server.middlewares.use(async (request, response, next) => {
-    if (!request.url || !isIndexRequest(request.url)) {
+    const source = request.url && getDevDocument(request.url, paths);
+    if (!request.url || !source) {
       next();
       return;
     }
 
     try {
-      const html = await server.transformIndexHtml(
-        request.url,
-        createDevHtml(paths),
-      );
+      const html = await server.transformIndexHtml(request.url, source);
       response.statusCode = 200;
       response.setHeader("Content-Type", "text/html; charset=utf-8");
       response.end(html);
@@ -138,9 +172,20 @@ function installIndexMiddleware(server: ViteDevServer, paths: DevPaths): void {
   });
 }
 
-function isIndexRequest(url: string): boolean {
-  const pathname = new URL(url, "http://remix.local").pathname;
-  return pathname === "/" || pathname === "/index.html";
+function watchResources(server: ViteDevServer, paths: DevPaths): void {
+  const resources = path.join(paths.cwd, "resources") + path.sep;
+  server.watcher.on("all", (_event, file) => {
+    if (!path.resolve(file).startsWith(resources)) return;
+    server.ws.send({ type: "custom", event: RESOURCES_EVENT });
+  });
+}
+
+function getDevDocument(url: string, paths: DevPaths): string | undefined {
+  const { pathname } = new URL(url, "http://remix.local");
+  if (pathname === "/" || pathname === "/index.html") {
+    return createDevHtml(paths);
+  }
+  return pathname === FRAME_PATH ? FRAME_HTML : undefined;
 }
 
 function createDevHtml(paths: DevPaths): string {
@@ -160,39 +205,53 @@ function createDevHtml(paths: DevPaths): string {
 `;
 }
 
-function createDevEntry(
-  paths: DevPaths,
-  config: RemixConfig,
-  entryFile: string,
-  styleFiles: string[],
-): string {
-  const styleImports = styleFiles.map(
-    (styleFile) =>
-      `import ${JSON.stringify(relativeImport(paths.devEntry, styleFile))};`,
-  );
-  const entryImport = relativeImport(paths.devEntry, entryFile);
+function createDevEntry(paths: DevPaths, config: RemixConfig): string {
   const manifest = createProjectManifest(config);
 
-  return `${styleImports.join("\n")}
-import * as initialProjectModule from ${JSON.stringify(entryImport)};
-import { startRemixDevHost } from "@remixapp/cli/dev-runtime";
+  return `import { startRemixDevHost } from "@remixapp/cli/dev-runtime";
 import type { RemixProjectManifest } from "@remixapp/sdk";
 
 const manifest = ${JSON.stringify(manifest, null, 2)} satisfies RemixProjectManifest;
 const devHost = startRemixDevHost({
   manifest,
-  projectModule: initialProjectModule,
+  frameUrl: ${JSON.stringify(FRAME_PATH)},
+  moduleUrl: ${JSON.stringify(`/@fs/${normalizePath(paths.projectEntry)}`)},
 });
 
 if (import.meta.hot) {
-  import.meta.hot.accept(${JSON.stringify(entryImport)}, async (nextProjectModule) => {
-    if (nextProjectModule) {
-      await devHost.updateProjectModule(nextProjectModule);
-    }
+  import.meta.hot.on("vite:afterUpdate", () => {
+    devHost.recoverProject();
+  });
+
+  import.meta.hot.on(${JSON.stringify(RESOURCES_EVENT)}, () => {
+    devHost.refreshResources();
   });
 
   import.meta.hot.dispose(() => {
     void devHost.dispose();
+  });
+}
+`;
+}
+
+function createProjectEntry(
+  paths: DevPaths,
+  entryFile: string,
+  styleFiles: string[],
+): string {
+  const styleImports = styleFiles.map(
+    (styleFile) =>
+      `import ${JSON.stringify(relativeImport(paths.projectEntry, styleFile))};\n`,
+  );
+  const entryImport = JSON.stringify(
+    relativeImport(paths.projectEntry, entryFile),
+  );
+
+  return `${styleImports.join("")}export * from ${entryImport};
+
+if (import.meta.hot) {
+  import.meta.hot.accept(${entryImport}, () => {
+    window.parent.postMessage("remix:project-updated", window.location.origin);
   });
 }
 `;
@@ -222,7 +281,7 @@ function printDevHints(server: ViteDevServer): void {
   console.log("Keyboard: Esc/Backspace=BACK, +/-=VOLUME_UP/DOWN");
 }
 
-function bindShutdown(server: ViteDevServer): void {
+function bindShutdown(server: ViteDevServer, browser?: DevBrowser): void {
   let closing = false;
   const close = async (): Promise<void> => {
     if (closing) {
@@ -230,7 +289,7 @@ function bindShutdown(server: ViteDevServer): void {
     }
 
     closing = true;
-    await server.close();
+    await Promise.all([browser?.close(), server.close()]);
   };
 
   process.once("SIGINT", () => {

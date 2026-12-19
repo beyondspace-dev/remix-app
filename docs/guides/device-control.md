@@ -47,7 +47,23 @@ background event에서 즉시 화면을 깨워야 하면 JavaScript event handle
 await context.device.screen.setKeepOn(true);
 ```
 
-Activity window의 keep-screen-on 상태를 바꿉니다. Host의 foreground service와 CPU wake lock은 별도 invariant이며 이 값으로 끄거나 켜지 않습니다.
+Activity window의 keep-screen-on 상태를 바꿉니다. 시간이 지나도 꺼지지 않지만 전원 버튼을 누르면 꺼집니다. Host의 foreground service와 CPU wake lock은 별도 invariant이며 이 값으로 끄거나 켜지 않습니다.
+
+### 전원 버튼으로 꺼도 다시 켜기
+
+전화나 영상처럼 화면이 꺼지면 안 되는 구간에서는 `keepAwake()`를 사용합니다.
+
+```ts
+const release = context.device.screen.keepAwake();
+const call = await context.audio.play("audio/call.wav");
+await call.ended;
+release();
+```
+
+- 화면이 꺼져 있으면 켜고, 유지하는 동안 전원 버튼으로 꺼도 Host가 바로 다시 켭니다.
+- 여러 곳에서 요청하면 모두 해제한 뒤에만 화면이 꺼질 수 있습니다. 한 화면이 해제해도 다른 요청에는 영향을 주지 않습니다.
+- project가 종료되면 모든 요청이 자동으로 해제됩니다.
+- 운영자가 Desktop Manager에서 **화면 끄기**를 보내면 꺼진 상태를 유지합니다. 화면을 다시 켠 뒤부터 유지가 이어집니다.
 
 ## 밝기
 
@@ -110,7 +126,7 @@ context.events.on("device:status:keyboard", ({ visible, height }) => {
 });
 ```
 
-context event 구독은 project unmount 시 자동 정리됩니다. project 밖의 `visualViewport` 또는 window listener를 직접 추가했다면 cleanup에서 해제합니다.
+이처럼 keyboard 높이를 직접 적용할 때는 [`screen.keyboard.adjust`](../reference/configuration.md#screenkeyboard)를 `nothing`으로 설정합니다. 기본값인 `resize`에서는 Android가 이미 화면을 줄입니다.
 
 ## hardware key capture
 
@@ -242,6 +258,25 @@ await context.device.vibration.stop();
 진동 관련 Promise는 실제 진동이 끝났을 때가 아니라 Host가 요청을 처리했을 때 resolve됩니다. 반복 진동은 프로젝트가 unmount되거나 교체될 때 Host가 자동으로 중단합니다.
 
 intensity는 요청 세기입니다. 세기 조절을 지원하지 않는 기기에서는 모든 양수 intensity가 일반 ON 진동으로 처리될 수 있습니다. 기기에 vibrator가 없거나 OS 정책상 진동이 제한되면 실제 feedback이 없을 수 있습니다.
+
+## 카메라
+
+```ts
+const video = document.createElement("video");
+container.append(video);
+await context.device.camera.attach(video, { facing: "back" });
+```
+
+Host가 카메라를 다음과 같이 관리합니다.
+
+- 같은 방향에 렌즈가 여러 개면 초점을 맞출 수 없는 초광각 대신 자동 초점이 되는 주 카메라를 엽니다. 다른 렌즈를 쓰려면 [`list()`와 `id`](../reference/context.md#devicecamera)를 사용합니다.
+- 화면이 꺼지면 카메라를 놓고, 다시 켜지면 같은 `<video>`에 자동으로 연결합니다.
+- 다른 앱이 카메라를 가져가는 등 연결이 끊기면 다시 시도합니다.
+- `<video>`가 문서에서 제거되거나 project가 종료되면 카메라를 끕니다. 먼저 끄려면 반환된 객체의 `stop()`을 호출합니다.
+
+재연결하면 `video.srcObject`가 새 stream으로 바뀝니다. 화면을 캡처할 때는 stream을 보관하지 말고 `<video>`를 canvas에 그립니다. 전면 카메라를 거울처럼 보이게 하려면 CSS로 `transform: scaleX(-1)`을 적용합니다.
+
+개발 서버에서는 브라우저의 카메라 권한이 필요하며 `localhost` 또는 HTTPS 주소에서만 동작합니다.
 
 ## 오류 처리
 

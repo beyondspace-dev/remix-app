@@ -7,17 +7,22 @@ import {
 } from "./utils.mjs";
 
 const options = process.argv.slice(2);
+const supportedOptions = ["--check", "--skip-check"];
 
 try {
-  if (options.some((option) => option !== "--check")) {
-    throw new Error("Usage: node scripts/release/publish.mjs [--check]");
+  if (options.some((option) => !supportedOptions.includes(option))) {
+    throw new Error(
+      "Usage: node scripts/release/publish.mjs [--check | --skip-check]",
+    );
   }
 
   assertPublishReady();
   if (options.includes("--check")) {
     console.log("Release commit is ready for publishing.");
   } else {
-    run(node, ["scripts/release/check.mjs", "--skip-android"]);
+    if (!options.includes("--skip-check")) {
+      run(node, ["scripts/release/check.mjs", "--skip-android"]);
+    }
     run("git", ["diff", "--exit-code"]);
     run("git", ["diff", "--cached", "--exit-code"]);
     runPnpm(["exec", "changeset", "publish"]);

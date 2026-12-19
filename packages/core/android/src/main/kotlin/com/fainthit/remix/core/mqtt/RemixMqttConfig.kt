@@ -25,6 +25,8 @@ data class RemixMqttStatus(
     val state: String,
     val revision: Long,
     val reason: String? = null,
+    val subscriptionState: String = "idle",
+    val ready: Boolean = false,
 )
 
 data class RemixMqttMessage(

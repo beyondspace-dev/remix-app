@@ -118,6 +118,8 @@ export type RemixMqttConnectionState =
   | "disconnected";
 
 export interface RemixMqttStatus {
+  ready?: boolean;
+  subscriptionState?: "ready"|"idle"|"subscribing"|"failed";
   connection: string;
   state: RemixMqttConnectionState;
   reason?: string;

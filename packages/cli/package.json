@@ -1,6 +1,6 @@
 {
   "name": "@remixapp/cli",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Build, develop, and deploy remixApp projects",
   "license": "Apache-2.0",
   "type": "module",
@@ -21,8 +21,7 @@
   },
   "files": [
     "index.js",
-    "dist",
-    "android-tools"
+    "dist"
   ],
   "publishConfig": {
     "access": "public"
@@ -42,18 +41,21 @@
   "scripts": {
     "build": "tsup",
     "prepack": "pnpm build",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
-    "@remixapp/sdk": "0.4.0",
-    "archiver": "^7.0.1",
-    "vite": "^7.0.0"
+    "mqtt": "^5.14.1",
+    "@remixapp/sdk": "0.5.0",
+    "yazl": "^3.3.1",
+    "vite": "^7.3.8"
   },
   "devDependencies": {
     "@remixapp/manager": "workspace:*",
-    "@remixapp/runtime": "0.4.0",
-    "@types/archiver": "^6.0.3",
+    "@remixapp/runtime": "0.5.0",
+    "@types/yazl": "^3.3.1",
     "@types/node": "^24.0.0",
-    "tsup": "^8.5.1"
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.13"
   }
 }

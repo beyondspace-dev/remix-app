@@ -1,4 +1,9 @@
-import type { EventBus, SubscriptionScope } from "@remixapp/runtime";
+import type {
+  EventBus,
+  FlowOperator,
+  ProjectFrame,
+  SubscriptionScope,
+} from "@remixapp/runtime";
 import type { RemixProjectConfigurationReady } from "@remixapp/core";
 import type {
   RemixAppMount,
@@ -8,7 +13,6 @@ import type {
   RemixProjectManifest,
 } from "@remixapp/sdk";
 
-import type { HostKeyboardLayout } from "./keyboard-layout.js";
 import type { ProjectActionClient } from "./action-client.js";
 
 export interface ProjectModule {
@@ -19,20 +23,21 @@ export interface LoadedProject {
   actions: ProjectActionClient;
   baseUrl: string;
   events: EventBus;
-  keyboardLayout: HostKeyboardLayout;
+  frame: ProjectFrame;
   manifest: RemixProjectManifest;
-  styleLinks: HTMLLinkElement[];
   subscriptions: SubscriptionScope;
   unmount?: RemixAppUnmount;
 }
 
 export interface RemixProjectStartResult {
+  rollbackReason?: string;
   baseUrl: string;
   manifest: RemixProjectManifest;
   configuration: RemixProjectConfigurationReady;
 }
 
 export interface RemixProjectRuntimeOptions {
-  onKey?: (event: RemixKeyEvent) => void;
+  onKey?: (event: RemixKeyEvent) => boolean;
   hostPanel?: RemixHostPanelContext;
+  onFlows?: (operator: FlowOperator) => void;
 }

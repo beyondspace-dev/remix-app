@@ -2,6 +2,14 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -14,6 +22,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -29,9 +39,23 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Validate release readiness
         run: node scripts/release/check.mjs
+
+      - name: Verify Windows installer
+        run: pnpm --filter @remixapp/manager-desktop installer debug
+
+      - name: Upload debug builds
+        uses: actions/upload-artifact@v7
+        with:
+          name: remixapp-debug-${{ github.sha }}
+          path: |
+            packages/app/android/app/build/outputs/apk/debug/app-debug.apk
+            .remix/installers/debug/*.exe
+          if-no-files-found: error
+          retention-days: 14

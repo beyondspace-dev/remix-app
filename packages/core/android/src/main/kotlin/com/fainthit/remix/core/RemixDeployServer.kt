@@ -15,7 +15,7 @@ import java.io.IOException
 import java.security.MessageDigest
 
 internal class RemixDeployServer(
-    context: Context,
+    private val context: Context,
     private val install: (String) -> Unit,
     private val onInstalled: () -> Unit,
 ) : AutoCloseable {
@@ -80,14 +80,26 @@ internal class RemixDeployServer(
 
             val input = DataInputStream(BufferedInputStream(socket.inputStream))
             val output = DataOutputStream(BufferedOutputStream(socket.outputStream))
-            require(input.readInt() == PROTOCOL_MAGIC) { "Unsupported deploy protocol" }
+            val magic = input.readInt()
+            if (magic == 0x524D5843) { // RMXC, length-prefixed management registration over ADB only
+                val length = input.readInt()
+                require(length in 1..16384)
+                val bytes = ByteArray(length)
+                input.readFully(bytes)
+                com.fainthit.remix.core.management.ManagementRuntime.configure(
+                    context.applicationContext, JSONObject(String(bytes, Charsets.UTF_8)),
+                )
+                writeResponse(output, JSONObject().put("ok", true))
+                return false
+            }
+            require(magic == PROTOCOL_MAGIC) { "Unsupported deploy protocol" }
             val size = input.readLong()
             val expectedSha256 = ByteArray(SHA256_BYTES)
             input.readFully(expectedSha256)
             require(size in 0..MAX_PACKAGE_BYTES) { "Invalid project package size: $size" }
 
             if (size == 0L) {
-                writeResponse(output, JSONObject().put("ok", true))
+                writeResponse(output, JSONObject().put("ok", true).put("deployment",currentDeploy))
                 return false
             }
 
@@ -121,12 +133,17 @@ internal class RemixDeployServer(
                     "%02x".format(it.toInt() and 0xff)
                 }
                 install(packageFile.absolutePath)
-                writeResponse(
-                    output,
-                    JSONObject()
-                        .put("ok", true)
-                        .put("sha256", sha256),
-                )
+                val deploymentId = installed(sha256)
+                // A disconnected uploader cannot undo the successful slot change.
+                try {
+                    writeResponse(
+                        output,
+                        JSONObject().put("ok", true).put("sha256", sha256)
+                            .put("deploymentId", deploymentId),
+                    )
+                } catch (error: IOException) {
+                    Log.w(TAG, "Uploader left before deployment acknowledgement", error)
+                }
                 true
             } finally {
                 packageFile.delete()
@@ -154,7 +171,23 @@ internal class RemixDeployServer(
         output.flush()
     }
 
-    private companion object {
+    companion object {
+        @Volatile private var currentDeploy = JSONObject()
+
+        @Synchronized
+        fun markDeployment(status:String) {
+            if (currentDeploy.optString("status") == "installed") {
+                currentDeploy = JSONObject(currentDeploy.toString()).put("status", status)
+            }
+        }
+
+        @Synchronized
+        private fun installed(hash:String):String {
+            val id = java.util.UUID.randomUUID().toString()
+            currentDeploy = JSONObject().put("id",id).put("sha256",hash).put("status","installed")
+            return id
+        }
+
         const val TAG = "RemixDeployServer"
         const val SOCKET_NAME = "remixapp-manager-v1"
         const val PROTOCOL_MAGIC = 0x524d5831

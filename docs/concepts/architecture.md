@@ -79,13 +79,13 @@ Host는 대략 다음 순서로 프로젝트를 시작합니다.
 
 1. `project.json`을 읽고 manifest와 runtime 호환성을 검증합니다.
 2. kiosk, 화면, 키 입력 등 고정 project policy를 적용합니다.
-3. 프로젝트 전용 mount container와 keyboard layout을 준비합니다.
+3. 프로젝트 전용 iframe 문서를 새로 만듭니다.
 4. `src/style.css`를 로드합니다.
-5. `src/index.js`를 dynamic import합니다.
+5. iframe 안에서 `src/index.js`를 dynamic import합니다.
 6. `mount(container, context)`를 호출합니다.
 7. 반환된 cleanup 함수가 있으면 프로젝트 종료 때 호출하도록 보관합니다.
 
-프로젝트가 reset되거나 교체되면 Host는 `project:lifecycle`의 `destroyed` 상태를 전달하고 프로젝트 cleanup을 호출합니다. 그 뒤 context에 속한 이벤트와 상태 구독, keyboard layout, project policy, Host panel, style과 mount container를 정리합니다.
+프로젝트가 reset되거나 교체되면 Host는 `project:lifecycle`의 `destroyed` 상태를 전달하고 프로젝트 cleanup을 호출합니다. 그 뒤 context를 차단하고 iframe을 제거한 다음, 이벤트와 상태 구독, project policy와 Host panel을 정리합니다.
 
 ## mount와 cleanup
 
@@ -99,16 +99,15 @@ export const mount: RemixAppMount = (container, context) => {
     console.log(event.key, event.action);
   });
 
-  const onOnline = () => console.log("browser online");
-  window.addEventListener("online", onOnline);
+  window.addEventListener("online", () => console.log("browser online"));
 
   return () => {
-    window.removeEventListener("online", onOnline);
+    void context.mqtt.publish("main", "device/state", "stopped");
   };
 };
 ```
 
-위 `context.events` 구독은 Host가 프로젝트 범위로 자동 해제합니다. `window` listener는 context 밖에서 생성했기 때문에 cleanup에서 직접 해제해야 합니다.
+`context.events` 구독은 Host가 해제하고, `window` listener와 timer는 iframe과 함께 사라집니다. cleanup은 종료 전에 할 일이 있을 때만 반환합니다. 자세한 경계는 [프로젝트 lifecycle](lifecycle.md)을 참고하세요.
 
 ## reset
 
@@ -118,7 +117,7 @@ export const mount: RemixAppMount = (container, context) => {
 await context.project.reset();
 ```
 
-reset 전후에도 유지되어야 하는 데이터가 있다면 프로젝트 DOM이나 module 변수만 사용하지 말고 별도의 영속 저장 위치를 설계해야 합니다.
+reset 전후에도 유지되어야 하는 데이터가 있다면 프로젝트 DOM이나 module 변수 대신 `context.storage` 같은 영속 저장 위치를 사용해야 합니다.
 
 ## 관련 문서
 

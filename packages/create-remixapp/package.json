@@ -1,6 +1,6 @@
 {
   "name": "@remixapp/create",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Create a remixApp project",
   "license": "Apache-2.0",
   "type": "module",
@@ -10,7 +10,10 @@
   "files": [
     "index.js",
     "dist",
-    "template-default"
+    "template-default",
+    "template-svelte",
+    "template-phone",
+    "template-mqtt"
   ],
   "publishConfig": {
     "access": "public"

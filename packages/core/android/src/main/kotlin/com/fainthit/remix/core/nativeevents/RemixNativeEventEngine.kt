@@ -19,6 +19,7 @@ class RemixNativeEventEngine(
     private var activityResumed = true
     private var sessionId = 0L
     private var running = false
+    private var current:ActionSequence? = null
     private var pendingWebRequest: PendingWebRequest? = null
 
     @Synchronized
@@ -35,6 +36,7 @@ class RemixNativeEventEngine(
             projectMounted = mounted
             sessionId += 1
             sequences.clear()
+            current = null
             pendingWebRequest = null
             running = false
         }
@@ -53,7 +55,7 @@ class RemixNativeEventEngine(
             if (!projectMounted) return
             val now = SystemClock.elapsedRealtime()
             sequences.removeAll {
-                it.sessionId != sessionId || it.expiresAt <= now
+                it !== current && (it.sessionId != sessionId || it.expiresAt <= now)
             }
             config.rules.asSequence()
                 .filter {
@@ -94,6 +96,7 @@ class RemixNativeEventEngine(
         synchronized(this) {
             projectMounted = false
             sequences.clear()
+            current = null
             pendingWebRequest = null
             running = false
             sessionId += 1
@@ -104,32 +107,23 @@ class RemixNativeEventEngine(
         val next: Pair<ActionSequence, RemixConfiguredAction> = synchronized(this) {
             if (running || !projectMounted) return
 
-            while (sequences.isNotEmpty()) {
-                val sequence = sequences.first()
-                if (
-                    sequence.sessionId != sessionId ||
-                    sequence.expiresAt <= SystemClock.elapsedRealtime() ||
-                    sequence.index >= sequence.actions.size
-                ) {
-                    sequences.removeFirst()
-                    continue
-                }
-
-                val action = sequence.actions[sequence.index]
-                if (action.executor == "webview" && !activityResumed) return
-                running = true
-                return@synchronized sequence to action
-            }
-            return
+            val now = SystemClock.elapsedRealtime()
+            sequences.removeAll { it.sessionId != sessionId || it.expiresAt <= now || it.index >= it.actions.size }
+            val sequence = sequences.firstOrNull {
+                activityResumed || it.actions[it.index].executor != "webview"
+            } ?: return
+            current = sequence
+            running = true
+            sequence to sequence.actions[sequence.index]
         }
 
         val (sequence, action) = next
         if (action.executor == "native") {
             if (!actions.contains(action.type)) {
-                finishNativeAction(IllegalArgumentException("Unknown native action: ${action.type}"))
+                finishNativeAction(sequence, IllegalArgumentException("Unknown native action: ${action.type}"))
                 return
             }
-            actions.execute(action.type, action.args) { error -> finishNativeAction(error) }
+            actions.execute(action.type, action.args) { error -> finishNativeAction(sequence,error) }
             return
         }
 
@@ -137,6 +131,7 @@ class RemixNativeEventEngine(
             requestId = UUID.randomUUID().toString(),
         )
         synchronized(this) {
+            if(sequence.sessionId != sessionId || current !== sequence) return
             pendingWebRequest = request
         }
         try {
@@ -156,8 +151,9 @@ class RemixNativeEventEngine(
         mainHandler.postDelayed({ expireWebAction(request.requestId) }, delay)
     }
 
-    private fun finishNativeAction(error: Throwable?) {
+    private fun finishNativeAction(completed:ActionSequence,error: Throwable?) {
         synchronized(this) {
+            if (completed !== current || completed.sessionId != sessionId) return
             running = false
             finishCurrentAction(error)
         }
@@ -165,14 +161,15 @@ class RemixNativeEventEngine(
     }
 
     private fun finishCurrentAction(error: Throwable?) {
-        val sequence = sequences.firstOrNull() ?: return
+        val sequence = current ?: return
+        current=null
         if (error != null) {
-            sequences.removeFirst()
+            sequences.removeAll { it === sequence }
             listener.onActionFailed(sequence.actions[sequence.index].type, error)
             return
         }
         sequence.index += 1
-        if (sequence.index >= sequence.actions.size) sequences.removeFirst()
+        if (sequence.index >= sequence.actions.size) sequences.removeAll { it === sequence }
     }
 
     private fun expireWebAction(requestId: String) {

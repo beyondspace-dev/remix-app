@@ -1,11 +1,17 @@
 import { RemixCore } from "@remixapp/core";
-import { LazyStatusChannel, type SubscriptionScope } from "@remixapp/runtime";
+import {
+  LazyStatusChannel,
+  type ProjectViewport,
+  type SubscriptionScope,
+} from "@remixapp/runtime";
 import type {
   RemixBatteryStatus,
   RemixKeyboardStatus,
   RemixNetworkStatus,
   RemixScreenStatus,
 } from "@remixapp/sdk";
+
+import { listenNative } from "./native-listener.js";
 
 export interface ProjectStatusContext {
   battery: LazyStatusChannel<RemixBatteryStatus>;
@@ -22,33 +28,47 @@ export function createStatusContext(
       start: () => RemixCore.startBatteryStatusUpdates(),
       stop: () => RemixCore.stopBatteryStatusUpdates(),
       listen: (listener) =>
-        RemixCore.addListener("device:status:battery", listener),
+        listenNative(
+          (target) => RemixCore.addListener("device:status:battery", target),
+          listener,
+        ),
     }),
     network: new LazyStatusChannel<RemixNetworkStatus>(subscriptions, {
       get: () => RemixCore.getNetworkStatus(),
       start: () => RemixCore.startNetworkStatusUpdates(),
       stop: () => RemixCore.stopNetworkStatusUpdates(),
       listen: (listener) =>
-        RemixCore.addListener("device:status:network", listener),
+        listenNative(
+          (target) => RemixCore.addListener("device:status:network", target),
+          listener,
+        ),
     }),
     screen: new LazyStatusChannel<RemixScreenStatus>(subscriptions, {
       get: () => RemixCore.getScreenStatus(),
       start: () => RemixCore.startScreenStatusUpdates(),
       stop: () => RemixCore.stopScreenStatusUpdates(),
       listen: (listener) =>
-        RemixCore.addListener("device:status:screen", listener),
+        listenNative(
+          (target) => RemixCore.addListener("device:status:screen", target),
+          listener,
+        ),
     }),
   };
 }
 
 export function createKeyboardContext(
   subscriptions: SubscriptionScope,
+  viewport: ProjectViewport,
 ): LazyStatusChannel<RemixKeyboardStatus> {
   return new LazyStatusChannel<RemixKeyboardStatus>(subscriptions, {
-    get: () => RemixCore.getKeyboardStatus(),
+    get: async () =>
+      viewport.toProjectKeyboard(await RemixCore.getKeyboardStatus()),
     start: () => RemixCore.startKeyboardStatusUpdates(),
     stop: () => RemixCore.stopKeyboardStatusUpdates(),
     listen: (listener) =>
-      RemixCore.addListener("device:status:keyboard", listener),
+      listenNative<RemixKeyboardStatus>(
+        (target) => RemixCore.addListener("device:status:keyboard", target),
+        (status) => listener(viewport.toProjectKeyboard(status)),
+      ),
   });
 }

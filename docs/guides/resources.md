@@ -56,10 +56,14 @@ context.resources.url("video/opening.mp4");
 
 ## audio와 video
 
+소리는 `context.audio`로 재생합니다.
+
 ```ts
-const audio = new Audio(context.resources.url("audio/intro.wav"));
-await audio.play();
+const intro = await context.audio.play("audio/intro.wav", { fadeIn: 500 });
+await intro.ended;
 ```
+
+미리 불러오기, 증폭, 반복과 페이드는 [context.audio](../reference/context.md#audio)를 참고하세요. 영상은 `<video>`로 재생합니다.
 
 ```ts
 const video = document.createElement("video");
@@ -70,17 +74,7 @@ video.playsInline = true;
 container.append(video);
 ```
 
-project cleanup에서 지속 중인 media를 중단하고 reference를 해제합니다.
-
-```ts
-return () => {
-  video.pause();
-  video.removeAttribute("src");
-  video.load();
-};
-```
-
-`context.resources.url()` 자체는 subscription이 아니므로 해제할 것은 없습니다. cleanup 대상은 project가 생성한 media 동작입니다.
+재생 중인 media는 project가 종료될 때 문서와 함께 중단되므로 cleanup이 필요하지 않습니다.
 
 ## JSON과 text 읽기
 

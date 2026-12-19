@@ -1,5 +1,6 @@
 package com.fainthit.remix.core
 
+import com.fainthit.remix.core.project.ProjectSlots
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.KeyguardManager
@@ -7,12 +8,16 @@ import android.app.admin.DevicePolicyManager
 import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraMetadata
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -22,6 +27,9 @@ import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
+import android.webkit.WebView
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -47,12 +55,16 @@ class RemixCore(private val activity: Activity) {
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private var systemUiMode = SystemUiMode(immersive = false, hideSystemBars = false)
     private var keepScreenOn = false
+    private var screenHoldReceiver: BroadcastReceiver? = null
+    private var sleepRequested = false
     private var autoBrightness = false
     private var screenBrightness = 1f
     private var screenOrientation = "unspecified"
     private var screenTimeout: Int? = null
     private var previousScreenTimeout: Int? = null
-    private var softInputAdjust = "nothing"
+    private var softInputAdjust = "resize"
+    private var hostUiVisible = false
+    private var keyboardContainer: View? = null
     private var softInputState = "unspecified"
 
     @Suppress("DEPRECATION")
@@ -75,13 +87,45 @@ class RemixCore(private val activity: Activity) {
 
     fun setKeepScreenOn(enabled: Boolean) {
         keepScreenOn = enabled
+        activity.runOnUiThread { applyKeepScreenOn() }
+    }
 
-        activity.runOnUiThread {
+    fun setScreenHold(enabled: Boolean) {
+        runOnUiThreadBlocking {
+            if (enabled == (screenHoldReceiver != null)) return@runOnUiThreadBlocking
+
             if (enabled) {
-                activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                sleepRequested = false
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        if (!sleepRequested) wakeScreen()
+                        sleepRequested = false
+                    }
+                }
+                context.registerReceiver(receiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+                screenHoldReceiver = receiver
+                if (!powerManager.isInteractive) wakeScreen()
             } else {
-                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                context.unregisterReceiver(screenHoldReceiver)
+                screenHoldReceiver = null
             }
+            applyKeepScreenOn()
+        }
+    }
+
+    fun sleepScreen() {
+        runOnUiThreadBlocking {
+            val interactive = powerManager.isInteractive
+            devicePolicyManager.lockNow()
+            sleepRequested = screenHoldReceiver != null && interactive
+        }
+    }
+
+    private fun applyKeepScreenOn() {
+        if (keepScreenOn || screenHoldReceiver != null) {
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
@@ -159,11 +203,66 @@ class RemixCore(private val activity: Activity) {
         softInputAdjust = normalizeKeyboardAdjust(adjust)
         softInputState = normalizeKeyboardState(state)
 
+        applySoftInputMode()
+    }
+
+    fun setHostUiVisible(visible: Boolean) {
+        hostUiVisible = visible
+        applySoftInputMode()
+    }
+
+    private fun applySoftInputMode() {
         activity.runOnUiThread {
             activity.window.setSoftInputMode(
-                softInputAdjustFlag(softInputAdjust) or softInputStateFlag(softInputState),
+                softInputAdjustFlag(activeKeyboardAdjust()) or softInputStateFlag(softInputState),
             )
+            keyboardContainer?.let(ViewCompat::requestApplyInsets)
         }
+    }
+
+    private fun activeKeyboardAdjust(): String {
+        return if (hostUiVisible) "resize" else softInputAdjust
+    }
+
+    /**
+     * Applies the keyboard policy before the WebView receives window insets.
+     *
+     * `resize` pads the WebView container with the keyboard height. Only `pan`
+     * forwards the keyboard inset, because the WebView needs it to reveal the
+     * focused input and would otherwise adjust a second time.
+     */
+    fun installKeyboardInsets(webView: WebView) {
+        val container = webView.parent as View
+        keyboardContainer = container
+        ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
+            val adjust = activeKeyboardAdjust()
+            val keyboardHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            view.setPadding(0, 0, 0, if (adjust == "resize") keyboardHeight else 0)
+            publishSafeArea(webView, insets)
+
+            if (adjust == "pan") {
+                insets
+            } else {
+                WindowInsetsCompat.Builder(insets)
+                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                    .build()
+            }
+        }
+        setSoftInputMode(adjust = "resize", state = "unspecified")
+    }
+
+    /** Reports the system bars to the Host page, because WebView before 140 leaves them out of `env()`. */
+    private fun publishSafeArea(webView: WebView, insets: WindowInsetsCompat) {
+        val safeArea = insets.getInsets(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+        )
+        val bottom = if (insets.isVisible(WindowInsetsCompat.Type.ime())) 0 else safeArea.bottom
+        val density = activity.resources.displayMetrics.density
+        webView.evaluateJavascript(
+            "document.documentElement.style.setProperty('--host-safe-top', '${safeArea.top / density}px');" +
+                "document.documentElement.style.setProperty('--host-safe-bottom', '${bottom / density}px')",
+            null,
+        )
     }
 
     fun applySystemUiMode() {
@@ -297,7 +396,7 @@ class RemixCore(private val activity: Activity) {
     fun getScreenStatus(): ScreenStatus {
         return ScreenStatus(
             interactive = powerManager.isInteractive,
-            keepOn = keepScreenOn,
+            keepOn = keepScreenOn || screenHoldReceiver != null,
             autoBrightness = readAutoBrightness(),
             brightness = readScreenBrightness(),
             timeout = screenTimeout ?: readScreenTimeout(),
@@ -329,6 +428,26 @@ class RemixCore(private val activity: Activity) {
         }
 
         return KeyboardStatus(visible, height)
+    }
+
+    /** Cameras in Android's order, which puts the main camera of each side first. */
+    fun getCameras(): List<CameraInfo> {
+        val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        return manager.cameraIdList.map { id ->
+            val details = manager.getCameraCharacteristics(id)
+            val facing = when (details.get(CameraCharacteristics.LENS_FACING)) {
+                CameraCharacteristics.LENS_FACING_BACK -> "back"
+                CameraCharacteristics.LENS_FACING_FRONT -> "front"
+                else -> null
+            }
+            val focusModes = details.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+            CameraInfo(
+                id = id,
+                facing = facing,
+                autoFocus = focusModes?.any { it != CameraMetadata.CONTROL_AF_MODE_OFF } == true,
+                label = "Camera $id" + (facing?.let { " ($it)" } ?: ""),
+            )
+        }
     }
 
     fun getMediaVolume(): MediaVolume {
@@ -431,7 +550,7 @@ class RemixCore(private val activity: Activity) {
             "pan",
             "nothing",
             -> adjust
-            else -> "nothing"
+            else -> "resize"
         }
     }
 
@@ -447,12 +566,12 @@ class RemixCore(private val activity: Activity) {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun softInputAdjustFlag(adjust: String): Int {
         return when (adjust) {
-            "resize" -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             "pan" -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
             "nothing" -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-            else -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            else -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
     }
 
@@ -468,34 +587,10 @@ class RemixCore(private val activity: Activity) {
     }
 
     fun installProjectPackage(path: String): InstalledProject {
-        val projectsDirectory = File(context.filesDir, "remix/projects")
-        val stagingDirectory = File(projectsDirectory, "staging")
+        ProjectSlots.install(context) { directory ->
+            openProjectPackage(path).use { unzipProject(it, directory) }
+        }
         val activeDirectory = activeProjectDirectory()
-        val previousDirectory = File(projectsDirectory, "previous")
-
-        stagingDirectory.deleteRecursively()
-        stagingDirectory.mkdirs()
-
-        openProjectPackage(path).use { input ->
-            unzipProject(input, stagingDirectory)
-        }
-
-        previousDirectory.deleteRecursively()
-
-        if (activeDirectory.exists() && !activeDirectory.renameTo(previousDirectory)) {
-            stagingDirectory.deleteRecursively()
-            throw IllegalStateException("Failed to move current project out of the active slot")
-        }
-
-        if (!stagingDirectory.renameTo(activeDirectory)) {
-            activeDirectory.deleteRecursively()
-            if (previousDirectory.exists()) {
-                previousDirectory.renameTo(activeDirectory)
-            }
-            throw IllegalStateException("Failed to move staged project into the active slot")
-        }
-
-        previousDirectory.deleteRecursively()
         RemixForegroundService.syncActiveProject(context)
         return InstalledProject(true, activeDirectory.absolutePath, directoryUrl(activeDirectory))
     }
@@ -527,9 +622,10 @@ class RemixCore(private val activity: Activity) {
 
     fun destroy() {
         setScreenOrientation("unspecified")
-        setSoftInputMode(adjust = "nothing", state = "unspecified")
+        setSoftInputMode(adjust = "resize", state = "unspecified")
         setKeyguardDisabled(false)
         setShowOverLockScreen(false)
+        setScreenHold(false)
         setKeepScreenOn(false)
         setScreenTimeout(null)
         setSystemUiMode(immersive = false, hideSystemBars = false)
@@ -653,10 +749,14 @@ class RemixCore(private val activity: Activity) {
     private fun unzipProject(input: InputStream, targetDirectory: File) {
         val targetRoot = targetDirectory.canonicalFile
 
+        var remaining = 1024L * 1024 * 1024
+        var entries = 0
+        val buffer = ByteArray(64 * 1024)
         ZipInputStream(input).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
 
+                require(++entries <= 20000) { "Too many package entries" }
                 if (entry.name.isBlank()) {
                     zip.closeEntry()
                     continue
@@ -664,17 +764,20 @@ class RemixCore(private val activity: Activity) {
 
                 val target = File(targetRoot, entry.name).canonicalFile
 
-                if (!isInsideDirectory(targetRoot, target)) {
-                    zip.closeEntry()
-                    continue
-                }
+                require(isInsideDirectory(targetRoot, target)) { "Invalid package path" }
 
                 if (entry.isDirectory) {
                     target.mkdirs()
                 } else {
                     target.parentFile?.mkdirs()
                     FileOutputStream(target).use { output ->
-                        zip.copyTo(output)
+                        while (true) {
+                            val n = zip.read(buffer)
+                            if (n < 0) break
+                            remaining -= n
+                            require(remaining >= 0) { "Unpacked package exceeds 1 GiB" }
+                            output.write(buffer, 0, n)
+                        }
                     }
                 }
 
@@ -725,6 +828,13 @@ data class ScreenStatus(
 data class KeyboardStatus(
     val visible: Boolean,
     val height: Int,
+)
+
+data class CameraInfo(
+    val id: String,
+    val facing: String?,
+    val autoFocus: Boolean,
+    val label: String,
 )
 
 data class MediaVolume(

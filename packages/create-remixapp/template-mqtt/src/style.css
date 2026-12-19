@@ -1,0 +1,58 @@
+:root {
+  color: #ffffff;
+  background: #000000;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+.mqtt {
+  min-height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 3rem 1.5rem;
+}
+
+.mqtt h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.mqtt-status {
+  margin: 0;
+  color: #f5a623;
+}
+
+.mqtt[data-state="connected"] .mqtt-status {
+  color: #1f9d55;
+}
+
+.mqtt button {
+  padding: 1rem 2rem;
+  font: inherit;
+  color: #000000;
+  background: #ffffff;
+  border: 0;
+  border-radius: 999px;
+}
+
+.mqtt-log {
+  width: 100%;
+  max-width: 32rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.mqtt-log li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #222222;
+}

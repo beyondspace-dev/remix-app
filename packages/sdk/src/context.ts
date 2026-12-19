@@ -1,5 +1,6 @@
 import type { RemixDeviceContext } from './device.js'
 import type { RemixEventContext, RemixEventUnsubscribe } from './events.js'
+import type { RemixFlowFactory } from './flow.js'
 import type { RemixHostContext } from './host.js'
 import type { RemixMqttContext } from './mqtt.js'
 import type { RemixProjectContext } from './project.js'
@@ -35,7 +36,8 @@ export type RemixAppUnmount = () => void | Promise<void>
  * capabilities. Project code should use this context instead of importing
  * Capacitor plugins or `@remixapp/core` directly.
  */
-export interface RemixAppContext {
+import type { RemixProjectServices } from "./services.js";
+export interface RemixAppContext extends RemixProjectServices {
   /**
    * Browser work that is automatically cancelled when this project instance
    * is unmounted, reset, replaced, or fails to mount.
@@ -79,6 +81,12 @@ export interface RemixAppContext {
    * Host UI and administration controls exposed to project code.
    */
   host: RemixHostContext
+
+  /**
+   * Optional. Defines a named set of states whose resources are released
+   * automatically when the flow moves on.
+   */
+  flow: RemixFlowFactory
 }
 
 /** Browser work owned by the current project mount. */

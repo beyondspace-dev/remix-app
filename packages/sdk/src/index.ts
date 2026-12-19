@@ -1,3 +1,6 @@
+export type * from "./services.js";
+export type * from "./flow.js";
+export { REMIX_CONTEXT_KEY } from "./context-key.js";
 export type {
   RemixActionArgsMap,
   RemixActionCall,
@@ -48,6 +51,10 @@ export type {
 
 export type {
   RemixAudioContext,
+  RemixCamera,
+  RemixCameraContext,
+  RemixCameraInfo,
+  RemixCameraOptions,
   RemixBatteryStatus,
   RemixDeviceContext,
   RemixDeviceStatusContext,

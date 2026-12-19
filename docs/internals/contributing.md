@@ -140,7 +140,9 @@ source config 전용 값과 `project.json` runtime 값을 구분하세요. Vite 
 
 Host와 CLI 개발 runtime은 프로젝트마다 subscription scope를 생성하고 종료 시 일괄 정리합니다. `context.events`와 context가 제공하는 상태 변화 구독을 추가할 때는 반드시 이 scope에 등록되도록 구현합니다.
 
-프로젝트가 직접 생성한 browser 전역 listener, timer 또는 외부 client는 scope 밖에 있으므로 project cleanup의 책임입니다. 문서와 example에서도 두 종류를 혼동하지 않도록 구분합니다.
+프로젝트가 직접 생성한 browser 전역 listener와 timer는 프로젝트 iframe과 함께 폐기됩니다. 이 격리가 유지되려면 Host가 이전 회차의 callback을 계속 참조하지 않아야 합니다. Capacitor는 `remove()`한 뒤에도 listener callback을 보관하므로 프로젝트 범위의 native event는 `packages/app/src/project/native-listener.ts`의 `listenNative()`로 구독합니다.
+
+context에 API를 추가할 때는 `packages/runtime/src/guard.ts`에도 추가해야 종료된 회차의 호출이 차단됩니다.
 
 ### Android native bridge
 

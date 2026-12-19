@@ -89,7 +89,9 @@ function validateRemixConfig(value: unknown, cwd: string): RemixConfig {
   }
 
   if (typeof value.version !== "string" || !isSemanticVersion(value.version)) {
-    fail('remix config field "version" must be a semantic version such as 1.0.0');
+    fail(
+      'remix config field "version" must be a semantic version such as 1.0.0',
+    );
   }
 
   if (typeof value.entry !== "string" || value.entry.length === 0) {
@@ -128,6 +130,16 @@ function validateRemixConfig(value: unknown, cwd: string): RemixConfig {
       fail('remix config field "screen.autoBrightness" must be a boolean');
     }
 
+    const { designWidth } = runtimeValue.screen;
+    if (
+      designWidth !== undefined &&
+      (typeof designWidth !== "number" ||
+        !Number.isFinite(designWidth) ||
+        designWidth <= 0)
+    ) {
+      fail('remix config field "screen.designWidth" must be a positive number');
+    }
+
     if (runtimeValue.screen.keyboard !== undefined) {
       if (!isRecord(runtimeValue.screen.keyboard)) {
         fail('remix config field "screen.keyboard" must be an object');
@@ -136,19 +148,12 @@ function validateRemixConfig(value: unknown, cwd: string): RemixConfig {
       if (
         runtimeValue.screen.keyboard.adjust !== undefined &&
         (typeof runtimeValue.screen.keyboard.adjust !== "string" ||
-          !["resize", "pan", "nothing"].includes(runtimeValue.screen.keyboard.adjust))
+          !["resize", "pan", "nothing"].includes(
+            runtimeValue.screen.keyboard.adjust,
+          ))
       ) {
         fail(
           'remix config field "screen.keyboard.adjust" must be one of: resize, pan, nothing',
-        );
-      }
-
-      if (
-        runtimeValue.screen.keyboard.nativeAdjust !== undefined &&
-        typeof runtimeValue.screen.keyboard.nativeAdjust !== "boolean"
-      ) {
-        fail(
-          'remix config field "screen.keyboard.nativeAdjust" must be a boolean',
         );
       }
 
@@ -215,17 +220,109 @@ function validateConstants(value: unknown): RemixConstantDefinitions {
       fail(`remix config field "${field}" must be an object`);
     }
     const unknownFields = Object.keys(definition).filter(
-      (name) => name !== "default" && name !== "required",
+      (name) =>
+        ![
+          "default",
+          "required",
+          "label",
+          "description",
+          "type",
+          "placeholder",
+          "options",
+          "min",
+          "max",
+          "pattern",
+          "group",
+          "sensitive",
+          "allowEmpty",
+        ].includes(name),
     );
     if (unknownFields.length > 0) {
       fail(
         `remix config field "${field}" contains unsupported option: ${unknownFields[0]}`,
       );
     }
-    if (definition.default !== undefined && typeof definition.default !== "string") {
+    if (
+      definition.default !== undefined &&
+      typeof definition.default !== "string"
+    ) {
       fail(`remix config field "${field}.default" must be a string`);
     }
-    if (definition.required !== undefined && typeof definition.required !== "boolean") {
+    for (const key of [
+      "label",
+      "description",
+      "type",
+      "placeholder",
+      "pattern",
+      "group",
+    ])
+      if (definition[key] !== undefined && typeof definition[key] !== "string")
+        fail(field + "." + key + " must be a string");
+    for (const key of ["allowEmpty", "sensitive"])
+      if (definition[key] !== undefined && typeof definition[key] !== "boolean")
+        fail(field + "." + key + " must be boolean");
+    const kind = definition.type ?? "string";
+    if (!["string", "number", "boolean", "select"].includes(String(kind)))
+      fail(field + " has invalid type");
+    const min = definition.min,
+      max = definition.max;
+    for (const bound of [min, max])
+      if (
+        bound !== undefined &&
+        (typeof bound !== "number" ||
+          !Number.isFinite(bound) ||
+          (kind !== "number" &&
+            (kind !== "string" || !Number.isInteger(bound) || bound < 0)))
+      )
+        fail(field + " invalid bound");
+    if (typeof min === "number" && typeof max === "number" && min > max)
+      fail(field + " inverted range");
+    const choices = new Set<string>();
+    if (kind === "select") {
+      if (!Array.isArray(definition.options) || !definition.options.length)
+        fail(field + " requires choices");
+      for (const choice of definition.options) {
+        const value = isRecord(choice) ? choice.value : choice;
+        if (
+          typeof value !== "string" ||
+          !value ||
+          choices.has(value) ||
+          (isRecord(choice) &&
+            choice.label !== undefined &&
+            typeof choice.label !== "string")
+        )
+          fail(field + " invalid choice");
+        choices.add(value);
+      }
+    } else if (definition.options !== undefined)
+      fail(field + " options require select");
+    const pattern =
+      typeof definition.pattern === "string"
+        ? new RegExp("^(?:" + definition.pattern + ")$")
+        : undefined;
+    if (pattern && kind !== "string") fail(field + " pattern requires string");
+    const v = definition.default;
+    if (
+      typeof v === "string" &&
+      (v !== "" || definition.allowEmpty === false)
+    ) {
+      const metric = kind === "number" ? Number(v) : v.length;
+      if (
+        !v ||
+        (kind === "number" &&
+          (!Number.isFinite(metric) || !v.trim() || /^[-+]?0[xob]/i.test(v))) ||
+        (typeof min === "number" && metric < min) ||
+        (typeof max === "number" && metric > max) ||
+        (kind === "boolean" && !["true", "false"].includes(v)) ||
+        (kind === "select" && !choices.has(v)) ||
+        (pattern && !pattern.test(v))
+      )
+        fail(field + " invalid default");
+    }
+    if (
+      definition.required !== undefined &&
+      typeof definition.required !== "boolean"
+    ) {
       fail(`remix config field "${field}.required" must be a boolean`);
     }
   }
@@ -245,12 +342,16 @@ function validateRuntimeTemplates(
     }
     const remainder = value.replace(CONSTANT_TEMPLATE_PATTERN, "");
     if (remainder.includes("{{Constants.")) {
-      fail(`remix config field "${field}" contains a malformed Constants template`);
+      fail(
+        `remix config field "${field}" contains a malformed Constants template`,
+      );
     }
     for (const id of referenced) {
       const definition = constants[id];
       if (!definition) {
-        fail(`remix config field "${field}" references unknown constant: ${id}`);
+        fail(
+          `remix config field "${field}" references unknown constant: ${id}`,
+        );
       }
       if (definition.default === undefined && definition.required !== true) {
         fail(
@@ -289,16 +390,19 @@ function materializeTemplateValue(
   constants: RemixConstantDefinitions,
 ): unknown {
   if (typeof value === "string") {
-    return value.replace(CONSTANT_TEMPLATE_PATTERN, (_template, id: string, offset: number) => {
-      const definition = constants[id];
-      if (definition?.default !== undefined) {
-        return definition.default;
-      }
+    return value.replace(
+      CONSTANT_TEMPLATE_PATTERN,
+      (_template, id: string, offset: number) => {
+        const definition = constants[id];
+        if (definition?.default !== undefined) {
+          return definition.default;
+        }
 
-      const prefix = value.slice(0, offset);
-      const looksLikeUrlPort = value.includes("://") && prefix.endsWith(":");
-      return looksLikeUrlPort ? "1" : "constant";
-    });
+        const prefix = value.slice(0, offset);
+        const looksLikeUrlPort = value.includes("://") && prefix.endsWith(":");
+        return looksLikeUrlPort ? "1" : "constant";
+      },
+    );
   }
   if (Array.isArray(value)) {
     return value.map((item) => materializeTemplateValue(item, constants));
@@ -332,7 +436,8 @@ function validateNativeEventsConfig(value: unknown): void {
 
   for (const [index, rule] of value.rules.entries()) {
     const field = `nativeEvents.rules[${index}]`;
-    if (!isRecord(rule)) fail(`remix config field "${field}" must be an object`);
+    if (!isRecord(rule))
+      fail(`remix config field "${field}" must be an object`);
     if (typeof rule.on !== "string" || !eventTypes.has(rule.on)) {
       fail(`remix config field "${field}.on" must be a supported event name`);
     }
@@ -344,7 +449,8 @@ function validateNativeEventsConfig(value: unknown): void {
         `remix config field "${field}.activityState" must be one of: inactive, resumed, always`,
       );
     }
-    if (rule.when !== undefined) validateNativeEventWhen(rule.when, `${field}.when`);
+    if (rule.when !== undefined)
+      validateNativeEventWhen(rule.when, `${field}.when`);
     if (!Array.isArray(rule.actions) || rule.actions.length === 0) {
       fail(`remix config field "${field}.actions" must be a non-empty array`);
     }
@@ -360,7 +466,9 @@ function validateNativeEventsConfig(value: unknown): void {
       rule.expiresIn !== undefined &&
       (!Number.isInteger(rule.expiresIn) || (rule.expiresIn as number) < 1)
     ) {
-      fail(`remix config field "${field}.expiresIn" must be a positive integer`);
+      fail(
+        `remix config field "${field}.expiresIn" must be a positive integer`,
+      );
     }
   }
 }
@@ -374,7 +482,9 @@ function validateNativeEventWhen(value: unknown, field: string): void {
     }
     if (isPrimitive(matcher)) continue;
     if (!isRecord(matcher) || Object.keys(matcher).length === 0) {
-      fail(`remix config field "${field}.${path}" must be a primitive or matcher object`);
+      fail(
+        `remix config field "${field}.${path}" must be a primitive or matcher object`,
+      );
     }
     for (const [operator, expected] of Object.entries(matcher)) {
       const matcherField = `${field}.${path}.${operator}`;
@@ -388,7 +498,9 @@ function validateNativeEventWhen(value: unknown, field: string): void {
         }
       } else if (operator === "in") {
         if (!Array.isArray(expected) || !expected.every(isPrimitive)) {
-          fail(`remix config field "${matcherField}" must be an array of primitives`);
+          fail(
+            `remix config field "${matcherField}" must be an array of primitives`,
+          );
         }
       } else if (operator === "contains") {
         if (typeof expected !== "string") {
@@ -399,14 +511,18 @@ function validateNativeEventWhen(value: unknown, field: string): void {
           fail(`remix config field "${matcherField}" must be a boolean`);
         }
       } else {
-        fail(`remix config field "${field}.${path}" has unknown operator: ${operator}`);
+        fail(
+          `remix config field "${field}.${path}" has unknown operator: ${operator}`,
+        );
       }
     }
   }
 }
 
 function isPrimitive(value: unknown): boolean {
-  return value === null || ["string", "number", "boolean"].includes(typeof value);
+  return (
+    value === null || ["string", "number", "boolean"].includes(typeof value)
+  );
 }
 
 function validateMqttConfig(value: unknown): void {
@@ -454,9 +570,7 @@ function validateMqttConnection(
   }
 
   if (!new Set(["mqtt:", "mqtts:"]).has(brokerUrl.protocol)) {
-    fail(
-      `remix config field "${field}.url" must use mqtt:// or mqtts://`,
-    );
+    fail(`remix config field "${field}.url" must use mqtt:// or mqtts://`);
   }
 
   if (
@@ -487,9 +601,7 @@ function validateMqttConnection(
   }
 
   if (value.password !== undefined && value.username === undefined) {
-    fail(
-      `remix config field "${field}.password" requires a username`,
-    );
+    fail(`remix config field "${field}.password" requires a username`);
   }
 
   if (

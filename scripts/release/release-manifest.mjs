@@ -5,6 +5,9 @@ const root = path.resolve(import.meta.dirname, "../..");
 const configFile = path.join(root, "release.config.json");
 const versionFile = path.join(root, "packages/app/android/version.properties");
 
+const managerPkgFile = path.join(root, "packages/manager/package.json");
+const managerPkg = JSON.parse(fs.readFileSync(managerPkgFile, "utf8"));
+
 const isCheck = process.argv.length === 3 && process.argv[2] === "--check";
 
 const apkFile = isCheck ? null : process.argv[2];
@@ -57,9 +60,13 @@ if (path.extname(apkName).toLowerCase() !== ".apk") {
   throw new Error("Unexpected APK file extension");
 }
 
+const currentManagerVersion = managerPkg.version;
+if (!currentManagerVersion) {
+  throw new Error("Invalid manager version");
+}
 const managerCompatibility = config.managerCompatibility.replace(
   /\{\{CURRENT\}\}/g,
-  version,
+  currentManagerVersion,
 );
 
 const manifest = {

@@ -1,6 +1,7 @@
 import { defineConfig } from "@remixapp/sdk/config";
 
 export default defineConfig({
+  projectId: __REMIXAPP_PROJECT_ID__,
   name: __REMIXAPP_NAME__,
   version: __REMIXAPP_VERSION__,
   entry: "src/index.ts",

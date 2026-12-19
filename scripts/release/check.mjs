@@ -35,7 +35,12 @@ const steps = [
   ]),
 
   ...(hasPendingChangesets
-    ? [pnpmStep("changesets", ["exec", "changeset", "status"])]
+    ? [pnpmStep("changesets", [
+        "exec",
+        "changeset",
+        "status",
+        "--since=origin/main",
+      ])]
     : []),
 
   pnpmStep("build package contracts", [
@@ -57,7 +62,17 @@ const steps = [
   pnpmStep("production dependency audit", ["audit", "--prod"]),
 
   ["release package tarballs", createReleasePacks],
+  commandStep("standalone npm templates", node, ["scripts/release/standalone.mjs"]),
 
+  pnpmStep("manager, runtime and CLI tests", [
+    "--filter",
+    "@remixapp/manager",
+    "--filter",
+    "@remixapp/runtime",
+    "--filter",
+    "@remixapp/cli",
+    "test",
+  ]),
   pnpmStep("@remixapp/create tests", ["--filter", "@remixapp/create", "test"]),
 
   pnpmStep("example unpack", ["build:example:unpack"]),

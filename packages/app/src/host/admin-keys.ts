@@ -1,12 +1,6 @@
 import type { RemixKeyEvent } from "@remixapp/sdk";
 import type { HostUi } from "./host-ui";
 
-export interface AdminKeyHandlerOptions {
-  isAdminVisible(): boolean;
-  showAdminPage(): void;
-  showProjectPage(): void;
-}
-
 export function createAdminKeyHandler(
   ui: HostUi,
 ): (event: RemixKeyEvent) => void {
@@ -17,11 +11,13 @@ export function createAdminKeyHandler(
   };
 
   const startTimer = () => {
+    const combo=localStorage.getItem("remix-admin-keys");
+    const match=combo==="VOLUME_UP" || combo==="VOLUME_DOWN" ? state.pressed.has(combo) :
+      state.pressed.has("VOLUME_UP") && state.pressed.has("VOLUME_DOWN");
     if (
       state.firedUntilRelease ||
       state.timer !== 0 ||
-      !state.pressed.has("VOLUME_UP") ||
-      !state.pressed.has("VOLUME_DOWN")
+      !match
     ) {
       return;
     }

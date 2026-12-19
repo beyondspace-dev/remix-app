@@ -1,7 +1,7 @@
-import type { EventBus } from "@remixapp/runtime";
+import type { EventBus, ProjectViewport } from "@remixapp/runtime";
 import type {
-  RemixAppContext,
   RemixConstantsContext,
+  RemixFlowScope,
   RemixHostPanelContext,
   RemixLifecycleContext,
   RemixProjectManifest,
@@ -15,6 +15,7 @@ import {
 import type { NativeProjectEventBindings } from "./native-events.js";
 
 export interface ProjectContextOptions {
+  services: import("@remixapp/sdk").RemixProjectServices;
   manifest: RemixProjectManifest;
   baseUrl: string;
   events: EventBus;
@@ -22,12 +23,14 @@ export interface ProjectContextOptions {
   nativeEvents: NativeProjectEventBindings;
   actions: ProjectActionClient;
   constants: RemixConstantsContext;
+  viewport: ProjectViewport;
 }
 
 export function createProjectContext(
   options: ProjectContextOptions,
-): RemixAppContext {
+): RemixFlowScope {
   return {
+    ...options.services,
     lifecycle: options.lifecycle,
     project: {
       name: options.manifest.name,
@@ -42,8 +45,10 @@ export function createProjectContext(
     },
     device: createDeviceContext(
       options.actions,
+      options.lifecycle.signal,
       options.nativeEvents.status,
       options.nativeEvents.keyboard,
+      options.viewport,
     ),
     events: options.events,
     mqtt: options.nativeEvents.mqtt,
