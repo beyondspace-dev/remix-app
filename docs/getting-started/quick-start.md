@@ -97,18 +97,17 @@ context.events.on("device:status:battery", (nextBattery) => {
 
 `context.events`의 구독은 프로젝트 수명에 속합니다. Host가 프로젝트를 unmount할 때 자동으로 해제하므로 프로젝트가 실행되는 동안 계속 필요한 구독을 cleanup에 반복해서 넣을 필요는 없습니다. 반환되는 unsubscribe 함수는 프로젝트 실행 도중 해당 구독만 먼저 중단할 때 사용합니다.
 
-반면 `window.addEventListener`, `setInterval`, 직접 생성한 WebSocket 또는 외부 라이브러리 구독처럼 context 밖에서 만든 자원은 자동 정리 대상이 아닙니다. 이런 자원은 `mount`가 반환하는 cleanup에서 반드시 해제합니다.
+프로젝트는 실행할 때마다 새로 만들어지는 전용 문서에서 동작합니다. `window.addEventListener`, `setInterval`, 직접 생성한 WebSocket도 프로젝트가 종료되면 문서와 함께 사라지므로 따로 해제하지 않아도 됩니다.
+
+종료 직전에 할 일이 있을 때만 `mount`에서 cleanup 함수를 반환합니다.
 
 ```ts
-export const mount: RemixAppMount = (container) => {
-  const onResize = () => console.log(window.innerWidth);
-  const timer = window.setInterval(() => console.log("tick"), 1000);
+export const mount: RemixAppMount = (container, context) => {
+  window.addEventListener("resize", () => console.log(window.innerWidth));
+  window.setInterval(() => console.log("tick"), 1000);
 
-  window.addEventListener("resize", onResize);
-
-  return () => {
-    window.removeEventListener("resize", onResize);
-    window.clearInterval(timer);
+  return async () => {
+    await context.device.audio.setVolume(0.5);
   };
 };
 ```

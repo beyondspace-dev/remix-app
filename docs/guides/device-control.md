@@ -110,7 +110,7 @@ context.events.on("device:status:keyboard", ({ visible, height }) => {
 });
 ```
 
-context event 구독은 project unmount 시 자동 정리됩니다. project 밖의 `visualViewport` 또는 window listener를 직접 추가했다면 cleanup에서 해제합니다.
+이처럼 keyboard 높이를 직접 적용할 때는 [`screen.keyboard.adjust`](../reference/configuration.md#screenkeyboard)를 `nothing`으로 설정합니다. 기본값인 `resize`에서는 Android가 이미 화면을 줄입니다.
 
 ## hardware key capture
 

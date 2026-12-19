@@ -23,10 +23,21 @@ export interface DevOptions {
   open?: boolean;
 }
 
+const FRAME_PATH = "/project-frame.html";
+const FRAME_HTML = `<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+  </head>
+  <body></body>
+</html>
+`;
+
 interface DevPaths {
   cwd: string;
   devDir: string;
   devEntry: string;
+  projectEntry: string;
 }
 
 export async function devProject(options: DevOptions): Promise<ViteDevServer> {
@@ -55,11 +66,14 @@ export async function devProject(options: DevOptions): Promise<ViteDevServer> {
 
   const paths = getDevPaths(cwd);
   await fs.mkdir(paths.devDir, { recursive: true });
-  await fs.writeFile(
-    paths.devEntry,
-    createDevEntry(paths, config, entryFile, styleFiles),
-    "utf8",
-  );
+  await Promise.all([
+    fs.writeFile(paths.devEntry, createDevEntry(paths, config), "utf8"),
+    fs.writeFile(
+      paths.projectEntry,
+      createProjectEntry(paths, entryFile, styleFiles),
+      "utf8",
+    ),
+  ]);
 
   const server = await createDevServer(paths, config.vite, options);
   installIndexMiddleware(server, paths);
@@ -78,6 +92,7 @@ function getDevPaths(cwd: string): DevPaths {
     cwd,
     devDir,
     devEntry: path.join(devDir, "main.ts"),
+    projectEntry: path.join(devDir, "project.ts"),
   };
 }
 
@@ -119,16 +134,14 @@ async function createDevServer(
 
 function installIndexMiddleware(server: ViteDevServer, paths: DevPaths): void {
   server.middlewares.use(async (request, response, next) => {
-    if (!request.url || !isIndexRequest(request.url)) {
+    const source = request.url && getDevDocument(request.url, paths);
+    if (!request.url || !source) {
       next();
       return;
     }
 
     try {
-      const html = await server.transformIndexHtml(
-        request.url,
-        createDevHtml(paths),
-      );
+      const html = await server.transformIndexHtml(request.url, source);
       response.statusCode = 200;
       response.setHeader("Content-Type", "text/html; charset=utf-8");
       response.end(html);
@@ -138,9 +151,12 @@ function installIndexMiddleware(server: ViteDevServer, paths: DevPaths): void {
   });
 }
 
-function isIndexRequest(url: string): boolean {
-  const pathname = new URL(url, "http://remix.local").pathname;
-  return pathname === "/" || pathname === "/index.html";
+function getDevDocument(url: string, paths: DevPaths): string | undefined {
+  const { pathname } = new URL(url, "http://remix.local");
+  if (pathname === "/" || pathname === "/index.html") {
+    return createDevHtml(paths);
+  }
+  return pathname === FRAME_PATH ? FRAME_HTML : undefined;
 }
 
 function createDevHtml(paths: DevPaths): string {
@@ -160,39 +176,49 @@ function createDevHtml(paths: DevPaths): string {
 `;
 }
 
-function createDevEntry(
-  paths: DevPaths,
-  config: RemixConfig,
-  entryFile: string,
-  styleFiles: string[],
-): string {
-  const styleImports = styleFiles.map(
-    (styleFile) =>
-      `import ${JSON.stringify(relativeImport(paths.devEntry, styleFile))};`,
-  );
-  const entryImport = relativeImport(paths.devEntry, entryFile);
+function createDevEntry(paths: DevPaths, config: RemixConfig): string {
   const manifest = createProjectManifest(config);
 
-  return `${styleImports.join("\n")}
-import * as initialProjectModule from ${JSON.stringify(entryImport)};
-import { startRemixDevHost } from "@remixapp/cli/dev-runtime";
+  return `import { startRemixDevHost } from "@remixapp/cli/dev-runtime";
 import type { RemixProjectManifest } from "@remixapp/sdk";
 
 const manifest = ${JSON.stringify(manifest, null, 2)} satisfies RemixProjectManifest;
 const devHost = startRemixDevHost({
   manifest,
-  projectModule: initialProjectModule,
+  frameUrl: ${JSON.stringify(FRAME_PATH)},
+  moduleUrl: ${JSON.stringify(`/@fs/${normalizePath(paths.projectEntry)}`)},
 });
 
 if (import.meta.hot) {
-  import.meta.hot.accept(${JSON.stringify(entryImport)}, async (nextProjectModule) => {
-    if (nextProjectModule) {
-      await devHost.updateProjectModule(nextProjectModule);
-    }
+  import.meta.hot.on("vite:afterUpdate", () => {
+    devHost.recoverProject();
   });
 
   import.meta.hot.dispose(() => {
     void devHost.dispose();
+  });
+}
+`;
+}
+
+function createProjectEntry(
+  paths: DevPaths,
+  entryFile: string,
+  styleFiles: string[],
+): string {
+  const styleImports = styleFiles.map(
+    (styleFile) =>
+      `import ${JSON.stringify(relativeImport(paths.projectEntry, styleFile))};\n`,
+  );
+  const entryImport = JSON.stringify(
+    relativeImport(paths.projectEntry, entryFile),
+  );
+
+  return `${styleImports.join("")}export * from ${entryImport};
+
+if (import.meta.hot) {
+  import.meta.hot.accept(${entryImport}, () => {
+    window.parent.postMessage("remix:project-updated", window.location.origin);
   });
 }
 `;

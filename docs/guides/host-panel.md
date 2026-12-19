@@ -137,7 +137,7 @@ Host는 project reset, 교체 또는 stop 시 project-owned status와 button을 
 
 실행 중 특정 mode가 끝나 panel을 먼저 숨기고 싶을 때만 `remove()` 또는 `clear()`를 호출합니다.
 
-panel button의 callback에 연결한 외부 client나 timer가 있다면 해당 외부 resource는 project cleanup에서 별도로 해제합니다. Host가 panel DOM을 지우는 것과 callback이 참조한 외부 resource 수명은 같지 않습니다.
+종료된 회차에서 panel을 변경하는 호출은 무시되므로 새 회차의 panel을 덮어쓰지 않습니다.
 
 ## nativeEvents에서 panel 사용
 

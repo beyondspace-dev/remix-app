@@ -15,7 +15,6 @@ export default defineConfig({
     // timeout: 10000,
     keyboard: {
       adjust: "resize",
-      nativeAdjust: false,
       state: "hidden",
     },
   },

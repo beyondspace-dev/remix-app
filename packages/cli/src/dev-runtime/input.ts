@@ -18,10 +18,15 @@ export interface DevControlBridgeOptions {
   setStatus(status: string): void;
 }
 
-export function installKeyboardBridge(options: DevInputBridgeOptions): void {
+export type DevWindowBridge = (target: Window) => void;
+
+/** Returns a bridge that also has to be attached to every new project frame. */
+export function installKeyboardBridge(
+  options: DevInputBridgeOptions,
+): DevWindowBridge {
   const activeKeys = new Set<RemixKey>();
 
-  window.addEventListener("keydown", (event) => {
+  const onKeyDown = (event: KeyboardEvent) => {
     if(event.target instanceof HTMLElement && event.target.closest(".remix-dev-panel")) return;
     const key = keyboardKey(event);
 
@@ -39,9 +44,9 @@ export function installKeyboardBridge(options: DevInputBridgeOptions): void {
       key,
       action: "down",
     });
-  });
+  };
 
-  window.addEventListener("keyup", (event) => {
+  const onKeyUp = (event: KeyboardEvent) => {
     const key = keyboardKey(event);
 
     if (!key || !shouldCaptureKey(key, options.deviceState)) {
@@ -51,7 +56,13 @@ export function installKeyboardBridge(options: DevInputBridgeOptions): void {
     event.preventDefault();
     activeKeys.delete(key);
     options.emitKey({ key, action: "up" });
-  });
+  };
+
+  const attach: DevWindowBridge = (target) => {
+    target.addEventListener("keydown", onKeyDown);
+    target.addEventListener("keyup", onKeyUp);
+  };
+  attach(window);
 
   window.history.replaceState({ remixDev: true }, "", window.location.href);
   window.history.pushState(
@@ -70,28 +81,38 @@ export function installKeyboardBridge(options: DevInputBridgeOptions): void {
       );
     }
   });
+
+  return attach;
 }
 
+/** Returns a bridge that also has to be attached to every new project frame. */
 export function installLifecycleBridge(
   options: DevLifecycleBridgeOptions,
-): void {
-  document.addEventListener("visibilitychange", () => {
-    options.emitLifecycle({
-      state: document.visibilityState === "visible" ? "resumed" : "paused",
+): DevWindowBridge {
+  const isActive = () =>
+    document.visibilityState === "visible" && document.hasFocus();
+  let active = isActive();
+
+  const update = () => {
+    window.setTimeout(() => {
+      if (active === isActive()) return;
+      active = !active;
+      options.emitLifecycle({ state: active ? "resumed" : "paused" });
     });
-  });
+  };
 
-  window.addEventListener("focus", () => {
-    options.emitLifecycle({ state: "resumed" });
-  });
-
-  window.addEventListener("blur", () => {
-    options.emitLifecycle({ state: "paused" });
-  });
+  const attach: DevWindowBridge = (target) => {
+    target.addEventListener("focus", update);
+    target.addEventListener("blur", update);
+  };
+  attach(window);
+  document.addEventListener("visibilitychange", update);
 
   window.addEventListener("beforeunload", () => {
     options.emitLifecycle({ state: "destroyed" });
   });
+
+  return attach;
 }
 
 export function installDevControls(options: DevControlBridgeOptions): void {

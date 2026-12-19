@@ -30,7 +30,7 @@ declare global {
 }
 
 export function createHostApp(root: HTMLElement): void {
-  const ui = createHostUi(root);
+  const ui = createHostUi(root, { onProjectShown: () => runtime.focus() });
   if (import.meta.env.DEV) installDevHostGlobal(ui);
   const hostProjectPanel = createHostPanelContext({
     statusRoot: ui.projectPanelStatus,
@@ -613,7 +613,6 @@ function formatPolicyInfo(manifest: RemixProjectManifest): string {
     `Immersive: ${yesNo(manifest.screen?.immersive ?? false)}`,
     `Hide system bars: ${yesNo(manifest.screen?.hideSystemBars ?? false)}`,
     `Keyboard adjust: ${manifest.screen?.keyboard?.adjust ?? "resize"}`,
-    `Keyboard native adjust: ${yesNo(manifest.screen?.keyboard?.nativeAdjust ?? false)}`,
     `Keyboard state: ${manifest.screen?.keyboard?.state ?? "unspecified"}`,
     `Screen timeout: ${manifest.screen?.timeout ?? "none"}`,
     `Capture back: ${yesNo(manifest.input?.captureBack ?? false)}`,

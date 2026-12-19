@@ -26,10 +26,15 @@ export class EventBus implements RemixEventContext {
     type: K,
     listener: (event: RemixEventMap[K]) => void,
   ): RemixEventUnsubscribe {
+    const { signal } = this.subscriptions.lifecycle;
+    if (signal.aborted) return () => undefined;
+
     const source = this.sources.get(type);
 
     if (source) {
-      return source.on(listener as (event: never) => void);
+      return source.on((event) => {
+        if (!signal.aborted) listener(event as RemixEventMap[K]);
+      });
     }
 
     const listeners =
@@ -50,6 +55,8 @@ export class EventBus implements RemixEventContext {
   }
 
   emit<K extends keyof RemixEventMap>(type: K, event: RemixEventMap[K]): void {
+    if (this.subscriptions.lifecycle.signal.aborted) return;
+
     this.listeners.get(type)?.forEach((listener) => {
       try {
         const result = listener(event as never);

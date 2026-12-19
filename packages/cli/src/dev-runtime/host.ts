@@ -3,6 +3,7 @@ import type {
   RemixActionArgsMap,
   RemixActionType,
   RemixAppContext,
+  RemixAppMount,
   RemixAppUnmount,
   RemixHostPanelContext,
   RemixKeyEvent,
@@ -12,8 +13,12 @@ import { normalizeRemixActionCall } from "@remixapp/sdk";
 import {
   EventBus,
   SubscriptionScope,
-  createProjectServices,
+  bounded,
   createHostPanelContext,
+  createProjectFrame,
+  createProjectServices,
+  guardProjectContext,
+  type ProjectFrame,
 } from "@remixapp/runtime";
 
 import { setBrowserBrightness, setBrowserOrientation } from "./browser.js";
@@ -22,6 +27,7 @@ import {
   installDevControls,
   installKeyboardBridge,
   installLifecycleBridge,
+  type DevWindowBridge,
 } from "./input.js";
 import {
   createKeyboardContext,
@@ -32,7 +38,6 @@ import type {
   DeviceState,
   RemixDevHostController,
   RemixDevHostOptions,
-  RemixDevProjectModule,
 } from "./types.js";
 
 export function startRemixDevHost(
@@ -49,8 +54,12 @@ class RemixDevHost implements RemixDevHostController {
   private readonly root: HTMLElement;
   private readonly status: HTMLParagraphElement | null;
   private events: EventBus;
+  private frame: ProjectFrame | undefined;
+  private frameBridges: DevWindowBridge[] = [];
   private mounted = false;
-  private projectModule: RemixDevProjectModule;
+  private failed = false;
+  private queue: Promise<void> = Promise.resolve();
+  private resetting: Promise<void> | undefined;
   private projectSubscriptions = new SubscriptionScope();
   private projectUnmount: RemixAppUnmount | undefined;
   private wakeLock: WakeLockSentinel | undefined;
@@ -63,7 +72,6 @@ class RemixDevHost implements RemixDevHostController {
       document.querySelector("[data-dev-constants]")!,
     );
     options.manifest = this.dev.manifest;
-    this.projectModule = options.projectModule;
     this.deviceState = {
       keepScreenOn: options.manifest.screen?.keepOn ?? false,
       autoBrightness: options.manifest.screen?.autoBrightness ?? false,
@@ -82,42 +90,55 @@ class RemixDevHost implements RemixDevHostController {
 
   start(): void {
     void this.applyInitialPolicy();
-    void this.startProject();
-    installKeyboardBridge({
-      deviceState: this.deviceState,
-      emitKey: (event) => this.emitKey(event),
-    });
-    installLifecycleBridge({
-      emitLifecycle: (event) => this.events.emit("project:lifecycle", event),
-    });
+    this.frameBridges = [
+      installKeyboardBridge({
+        deviceState: this.deviceState,
+        emitKey: (event) => this.emitKey(event),
+      }),
+      installLifecycleBridge({
+        emitLifecycle: (event) => this.events.emit("project:lifecycle", event),
+      }),
+    ];
+    window.addEventListener("message", this.onProjectUpdated);
+    this.restart();
     installDevControls({
       emitKey: (event) => this.emitKey(event),
       emitLifecycle: (event) => this.events.emit("project:lifecycle", event),
-      resetProject: () => {
-        void this.resetProject();
-      },
+      resetProject: () => this.restart(),
       setStatus: (status) => this.setStatus(status),
     });
   }
 
-  async updateProjectModule(
-    projectModule: RemixDevProjectModule,
-  ): Promise<void> {
-    this.projectModule = projectModule;
-    await this.resetProject();
+  recoverProject(): void {
+    if (this.failed) this.restart();
   }
 
   async dispose(): Promise<void> {
-    await this.stopProject();
+    window.removeEventListener("message", this.onProjectUpdated);
+    await this.enqueue(() => this.stopProject());
+  }
+
+  private readonly onProjectUpdated = (event: MessageEvent): void => {
+    if (
+      event.data === "remix:project-updated" &&
+      event.source === this.frame?.window
+    ) {
+      this.restart();
+    }
+  };
+
+  private enqueue(action: () => Promise<void>): Promise<void> {
+    const next = this.queue.then(action);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  private restart(): void {
+    void this.resetProject().catch(console.error);
   }
 
   private async startProject(): Promise<void> {
-    if (typeof this.projectModule.mount !== "function") {
-      throw new Error(
-        "Project entry must export a mount(container, context) function",
-      );
-    }
-
+    this.failed = false;
     if (this.dev.missing) {
       this.setStatus("Enter required constants");
       return;
@@ -127,17 +148,57 @@ class RemixDevHost implements RemixDevHostController {
     this.events = new EventBus(this.projectSubscriptions);
 
     try {
-      const context = this.createContext(
-        this.events,
-        this.projectSubscriptions,
+      const context = guardProjectContext(
+        this.createContext(this.events, this.projectSubscriptions),
+        this.projectSubscriptions.revoked,
+        (_path, error) => console.warn(error),
       );
-      const unmount = await this.projectModule.mount(this.root, context);
+      const frame = await bounded(
+        createProjectFrame(this.root, this.options.frameUrl),
+        10000,
+        "Frame load",
+      );
+      this.frame = frame;
+      for (const attach of this.frameBridges) attach(frame.window);
+
+      const { mount } = (await frame.load(this.options.moduleUrl)) as {
+        mount?: RemixAppMount;
+      };
+      if (typeof mount !== "function") {
+        throw new Error(
+          "Project entry must export a mount(container, context) function",
+        );
+      }
+
+      const unmount = await bounded(
+        Promise.race([
+          Promise.resolve(mount(frame.container, context)),
+          frame.navigated.then(() => {
+            throw new Error("Project document navigated during mount");
+          }),
+        ]),
+        30000,
+        "Project mount",
+      );
       this.projectUnmount = typeof unmount === "function" ? unmount : undefined;
       this.mounted = true;
+      void frame.navigated.then(() => {
+        if (this.frame !== frame) return;
+        console.warn("Project document navigated; resetting the project");
+        this.restart();
+      });
+      if (document.activeElement === document.body) frame.focus();
       this.events.emit("project:lifecycle", { state: "mounted" });
       this.setStatus("mounted");
     } catch (error) {
-      await this.projectSubscriptions.clear();
+      this.failed = true;
+      this.projectSubscriptions.abort();
+      this.releaseFrame();
+      await this.projectSubscriptions.clear().catch(console.error);
+      clearDevHostPanel();
+      this.setStatus(
+        `mount failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
       throw error;
     }
   }
@@ -153,22 +214,40 @@ class RemixDevHost implements RemixDevHostController {
     this.projectSubscriptions.abort();
 
     try {
-      await this.projectUnmount?.();
+      await bounded(
+        Promise.resolve().then(() => this.projectUnmount?.()),
+        3000,
+        "Unmount",
+      ).catch(console.error);
     } finally {
+      this.projectUnmount = undefined;
+      this.releaseFrame();
       try {
         await this.projectSubscriptions.clear();
       } finally {
-        this.projectUnmount = undefined;
         clearDevHostPanel();
-        this.root.replaceChildren();
         this.setStatus("stopped");
       }
     }
   }
 
-  private async resetProject(): Promise<void> {
-    await this.stopProject();
-    await this.startProject();
+  private releaseFrame(): void {
+    this.projectSubscriptions.revoke();
+    this.frame?.dispose();
+    this.frame = undefined;
+    this.root.replaceChildren();
+  }
+
+  private resetProject(): Promise<void> {
+    this.resetting ??= this.enqueue(async () => {
+      try {
+        await this.stopProject();
+      } finally {
+        this.resetting = undefined;
+      }
+      await this.startProject();
+    });
+    return this.resetting;
   }
 
   private createContext(
@@ -410,6 +489,9 @@ class RemixDevHost implements RemixDevHostController {
         this.setStatus("Simulated MQTT publish");
         return;
       case "project.reset":
+        if (!this.mounted) {
+          throw new Error("Cannot reset because no project is mounted");
+        }
         await this.resetProject();
         return;
       case "host.panel.buttons.set":

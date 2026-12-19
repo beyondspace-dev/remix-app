@@ -291,10 +291,8 @@ export interface RemixScreenPolicy {
   /**
    * Soft keyboard behavior requested while the project is active.
    *
-   * The Host applies `state` through native Android soft-input mode. By
-   * default native adjust is fixed to `nothing` and the Host JS runtime handles
-   * `adjust`. Set `nativeAdjust` to `true` to let Android handle adjust
-   * behavior natively instead.
+   * The Host applies both `adjust` and `state` natively. `adjust` defaults to
+   * `resize`.
    */
   keyboard?: RemixKeyboardPolicy;
 
@@ -327,19 +325,14 @@ export interface RemixKeyboardPolicy {
   /**
    * How the project UI should react when the soft keyboard is visible.
    *
-   * When `nativeAdjust` is not enabled, this is handled by Host JS layout
-   * logic. When `nativeAdjust` is enabled, this is mapped to Android native
-   * soft-input adjust flags.
+   * - `resize` shrinks the project viewport to the area above the keyboard.
+   * - `pan` keeps the layout size and moves the project up until the focused
+   *   input is visible.
+   * - `nothing` lets the keyboard cover the project.
+   *
+   * Defaults to `resize`.
    */
   adjust?: RemixKeyboardAdjust;
-
-  /**
-   * Whether Android native soft-input adjust handling should be used.
-   *
-   * Defaults to `false`. In that default mode, native adjust is kept at
-   * `nothing` and Host JS handles resize/pan/nothing.
-   */
-  nativeAdjust?: boolean;
 
   /**
    * Android soft keyboard visibility state request.

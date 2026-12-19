@@ -21,6 +21,7 @@ import type {
 
 import { createMqttContext, toMqttStatus } from "./mqtt-context.js";
 import type { ProjectActionClient } from "./action-client.js";
+import { listenNative, type NativeListenerHandle } from "./native-listener.js";
 import {
   createKeyboardContext,
   createStatusContext,
@@ -156,7 +157,7 @@ async function registerNativeForwarder<T>(
   listener: (event: T) => void,
 ): Promise<void> {
   try {
-    const handle = await listen(listener);
+    const handle = await listenNative(listen, listener);
     subscriptions.add(() => handle.remove());
   } catch (error) {
     reportNativeEventError(eventName, error);
@@ -170,7 +171,7 @@ function subscribeToNativeEvent<T>(
   listener: (event: T) => void,
 ): NativeEventSubscription {
   let active = true;
-  const handle = listen((event) => {
+  const handle = listenNative(listen, (event: T) => {
     if (active) {
       listener(event);
     }
@@ -194,7 +195,7 @@ interface NativeEventSubscription {
 
 type NativeListen<T> = (
   listener: (event: T) => void,
-) => Promise<{ remove(): Promise<void> }>;
+) => Promise<NativeListenerHandle>;
 
 function toMqttMessage(message: RemixCoreMqttMessageEvent): RemixMqttMessage {
   return {

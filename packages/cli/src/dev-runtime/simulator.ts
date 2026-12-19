@@ -357,7 +357,12 @@ export function installSimulator(
       );
       if (connection === live && client) {
         if (!client.connected) throw Error("External broker unavailable");
-        await client.publishAsync(topic, payload as string);
+        await client.publishAsync(
+          topic,
+          typeof payload === "string"
+            ? payload
+            : (new Uint8Array(payload) as Buffer),
+        );
       }
     },
   };

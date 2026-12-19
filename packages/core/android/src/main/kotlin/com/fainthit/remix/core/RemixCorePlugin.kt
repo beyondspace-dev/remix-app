@@ -139,7 +139,11 @@ class RemixCorePlugin : Plugin() {
     @PluginMethod
     fun managementUpdate(call: PluginCall) {
         activity.runOnUiThread {
-            if(call.data.has("adminVisible")) adminVisible=call.data.optBoolean("adminVisible")
+            if(call.data.has("adminVisible")) {
+                adminVisible=call.data.optBoolean("adminVisible")
+                implementation.setHostUiVisible(adminVisible)
+            }
+            call.getString("log")?.let(ManagementRuntime::log)
             if(call.data.has("runtimeId")) lastPulse=android.os.SystemClock.elapsedRealtime()
             ManagementRuntime.update(call.data)
             call.resolve()
@@ -228,6 +232,7 @@ class RemixCorePlugin : Plugin() {
 
     override fun load() {
         implementation = RemixCore(activity)
+        implementation.installKeyboardInsets(bridge.webView)
         runCatching { if(ProjectSlots.recover(context)) RemixDeployServer.markDeployment("rolledBack") }.onFailure { Log.e(TAG,"Recovery failed",it) }
         vibration = RemixVibrationController(context)
         nativeActions = RemixNativeActionRegistry(
@@ -324,7 +329,7 @@ class RemixCorePlugin : Plugin() {
     @PluginMethod
     fun setSoftInputMode(call: PluginCall) {
         implementation.setSoftInputMode(
-            adjust = call.getString("adjust", "nothing") ?: "nothing",
+            adjust = call.getString("adjust", "resize") ?: "resize",
             state = call.getString("state", "unspecified") ?: "unspecified",
         )
         emitKeyboardStatusIfActive()

@@ -148,15 +148,6 @@ function validateRemixConfig(value: unknown, cwd: string): RemixConfig {
       }
 
       if (
-        runtimeValue.screen.keyboard.nativeAdjust !== undefined &&
-        typeof runtimeValue.screen.keyboard.nativeAdjust !== "boolean"
-      ) {
-        fail(
-          'remix config field "screen.keyboard.nativeAdjust" must be a boolean',
-        );
-      }
-
-      if (
         runtimeValue.screen.keyboard.state !== undefined &&
         (typeof runtimeValue.screen.keyboard.state !== "string" ||
           ![

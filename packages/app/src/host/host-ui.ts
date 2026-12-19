@@ -41,7 +41,14 @@ export type HostUi = HostUiNodes & {
   toggleAdminPage(): void;
 };
 
-export function createHostUi(root: HTMLElement): HostUi {
+export interface HostUiOptions {
+  onProjectShown(): void;
+}
+
+export function createHostUi(
+  root: HTMLElement,
+  options: HostUiOptions,
+): HostUi {
   root.innerHTML = hostUiHtml;
 
   const hostAdmin = root.querySelector<HTMLElement>("[data-host-admin]");
@@ -96,6 +103,7 @@ export function createHostUi(root: HTMLElement): HostUi {
       try {
         if (!(await RemixCore.adminAccess({})).granted) return;
         await RemixCore.managementUpdate({ adminVisible: true });
+        (document.activeElement as HTMLElement | null)?.blur();
         hostAdmin.hidden = false;
         ui.projectContainer.hidden = true;
         refresh();
@@ -109,6 +117,7 @@ export function createHostUi(root: HTMLElement): HostUi {
       hostAdmin.hidden = true;
       void RemixCore.managementUpdate({ adminVisible: false });
       ui.projectContainer.hidden = false;
+      options.onProjectShown();
     },
     toggleAdminPage() {
       if (ui.isAdminVisible()) {

@@ -70,17 +70,7 @@ video.playsInline = true;
 container.append(video);
 ```
 
-project cleanup에서 지속 중인 media를 중단하고 reference를 해제합니다.
-
-```ts
-return () => {
-  video.pause();
-  video.removeAttribute("src");
-  video.load();
-};
-```
-
-`context.resources.url()` 자체는 subscription이 아니므로 해제할 것은 없습니다. cleanup 대상은 project가 생성한 media 동작입니다.
+재생 중인 media는 project가 종료될 때 문서와 함께 중단되므로 cleanup이 필요하지 않습니다.
 
 ## JSON과 text 읽기
 

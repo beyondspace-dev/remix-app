@@ -1,17 +1,17 @@
-import type { RemixAppMount, RemixScreenOrientation } from "@remixapp/sdk";
+import type { RemixScreenOrientation } from "@remixapp/sdk";
 import type { RemixProjectManifest } from "@remixapp/sdk/config";
-
-export type RemixDevProjectModule = {
-  mount?: RemixAppMount;
-};
 
 export interface RemixDevHostOptions {
   manifest: RemixProjectManifest;
-  projectModule: RemixDevProjectModule;
+  /** Same-origin document that hosts the project. */
+  frameUrl: string;
+  /** Project entry evaluated inside the frame on every mount. */
+  moduleUrl: string;
 }
 
 export interface RemixDevHostController {
-  updateProjectModule(projectModule: RemixDevProjectModule): Promise<void>;
+  /** Remounts the project when its last mount failed. */
+  recoverProject(): void;
   dispose(): Promise<void>;
 }
 

@@ -8,6 +8,11 @@ export type Cleanup = () => void | Promise<void>;
 export class SubscriptionScope {
   private readonly cleanups = new Set<() => Promise<void>>();
   private readonly controller = new AbortController();
+  private readonly access = new AbortController();
+  private cleared = false;
+
+  /** Aborted once project code must no longer reach Host capabilities. */
+  readonly revoked = this.access.signal;
 
   readonly lifecycle: RemixLifecycleContext = {
     signal: this.controller.signal,
@@ -44,6 +49,11 @@ export class SubscriptionScope {
   }
 
   add(cleanup: Cleanup): RemixEventUnsubscribe {
+    if (this.cleared) {
+      void Promise.resolve().then(cleanup).catch(console.error);
+      return () => undefined;
+    }
+
     let active = true;
 
     const run = async () => {
@@ -65,6 +75,8 @@ export class SubscriptionScope {
 
   async clear(): Promise<void> {
     this.abort();
+    this.revoke();
+    this.cleared = true;
     const cleanups = [...this.cleanups];
     this.cleanups.clear();
 
@@ -73,5 +85,9 @@ export class SubscriptionScope {
 
   abort(): void {
     this.controller.abort();
+  }
+
+  revoke(): void {
+    this.access.abort();
   }
 }

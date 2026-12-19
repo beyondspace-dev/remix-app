@@ -23,6 +23,8 @@ import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -53,7 +55,9 @@ class RemixCore(private val activity: Activity) {
     private var screenOrientation = "unspecified"
     private var screenTimeout: Int? = null
     private var previousScreenTimeout: Int? = null
-    private var softInputAdjust = "nothing"
+    private var softInputAdjust = "resize"
+    private var hostUiVisible = false
+    private var keyboardContainer: View? = null
     private var softInputState = "unspecified"
 
     @Suppress("DEPRECATION")
@@ -160,11 +164,51 @@ class RemixCore(private val activity: Activity) {
         softInputAdjust = normalizeKeyboardAdjust(adjust)
         softInputState = normalizeKeyboardState(state)
 
+        applySoftInputMode()
+    }
+
+    fun setHostUiVisible(visible: Boolean) {
+        hostUiVisible = visible
+        applySoftInputMode()
+    }
+
+    private fun applySoftInputMode() {
         activity.runOnUiThread {
             activity.window.setSoftInputMode(
-                softInputAdjustFlag(softInputAdjust) or softInputStateFlag(softInputState),
+                softInputAdjustFlag(activeKeyboardAdjust()) or softInputStateFlag(softInputState),
             )
+            keyboardContainer?.let(ViewCompat::requestApplyInsets)
         }
+    }
+
+    private fun activeKeyboardAdjust(): String {
+        return if (hostUiVisible) "resize" else softInputAdjust
+    }
+
+    /**
+     * Applies the keyboard policy before the WebView receives window insets.
+     *
+     * `resize` pads the WebView container with the keyboard height. Only `pan`
+     * forwards the keyboard inset, because the WebView needs it to reveal the
+     * focused input and would otherwise adjust a second time.
+     */
+    fun installKeyboardInsets(webView: View) {
+        val container = webView.parent as View
+        keyboardContainer = container
+        ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
+            val adjust = activeKeyboardAdjust()
+            val keyboardHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            view.setPadding(0, 0, 0, if (adjust == "resize") keyboardHeight else 0)
+
+            if (adjust == "pan") {
+                insets
+            } else {
+                WindowInsetsCompat.Builder(insets)
+                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                    .build()
+            }
+        }
+        setSoftInputMode(adjust = "resize", state = "unspecified")
     }
 
     fun applySystemUiMode() {
@@ -432,7 +476,7 @@ class RemixCore(private val activity: Activity) {
             "pan",
             "nothing",
             -> adjust
-            else -> "nothing"
+            else -> "resize"
         }
     }
 
@@ -448,12 +492,12 @@ class RemixCore(private val activity: Activity) {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun softInputAdjustFlag(adjust: String): Int {
         return when (adjust) {
-            "resize" -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             "pan" -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
             "nothing" -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-            else -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            else -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
     }
 
@@ -504,7 +548,7 @@ class RemixCore(private val activity: Activity) {
 
     fun destroy() {
         setScreenOrientation("unspecified")
-        setSoftInputMode(adjust = "nothing", state = "unspecified")
+        setSoftInputMode(adjust = "resize", state = "unspecified")
         setKeyguardDisabled(false)
         setShowOverLockScreen(false)
         setKeepScreenOn(false)

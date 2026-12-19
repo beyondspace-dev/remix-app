@@ -1,46 +1,34 @@
 import {
   EventBus,
   SubscriptionScope,
+  bounded,
   createNoopHostPanelContext,
+  createProjectFrame,
   createProjectServices,
+  guardProjectContext,
+  type ProjectFrame,
 } from "@remixapp/runtime";
 
 import { createProjectContext, clearHostPanel } from "./context.js";
 import { ProjectActionClient } from "./action-client.js";
 import { RemixCore } from "@remixapp/core";
-import {
-  createHostKeyboardLayout,
-  type HostKeyboardLayout,
-} from "./keyboard-layout.js";
 import { ProjectConfigurationRequiredError, loadManifest } from "./manifest.js";
 import { loadProjectModule } from "./module-loader.js";
-import { clearProjectMountHost, createProjectMountHost } from "./mount-host.js";
 import { bindNativeProjectEvents } from "./native-events.js";
 import { normalizeBaseUrl } from "./paths.js";
 import { applyProjectPolicy, clearProjectPolicy } from "./policy.js";
-import { loadStyles, removeStyles } from "./styles.js";
+import { loadStyles } from "./styles.js";
 import type {
   LoadedProject,
   RemixProjectRuntimeOptions,
   RemixProjectStartResult,
 } from "./types.js";
 
-async function bounded<T>(
-  promise: Promise<T>,
-  ms: number,
-  phase: string,
-): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(phase + " timed out")), ms);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
+function reportLateCall(path: string, error: Error): void {
+  console.warn(error);
+  void RemixCore.managementUpdate({
+    log: `Blocked late project call: ${path}`,
+  }).catch(console.error);
 }
 
 export class RemixProjectRuntime {
@@ -135,8 +123,7 @@ export class RemixProjectRuntime {
     const hostPanel = this.options.hostPanel ?? createNoopHostPanelContext();
     const actions = new ProjectActionClient(() => this.reset(), hostPanel);
     let cleanup: import("@remixapp/sdk").RemixAppUnmount | undefined;
-    let styleLinks: HTMLLinkElement[] = [];
-    let keyboardLayout: HostKeyboardLayout | undefined;
+    let frame: ProjectFrame | undefined;
 
     try {
       const nativeEvents = await bindNativeProjectEvents(
@@ -154,7 +141,7 @@ export class RemixProjectRuntime {
             console.error,
           ),
       );
-      const context = createProjectContext({
+      const projectContext = createProjectContext({
         services: api.services,
         manifest,
         lifecycle: subscriptions.lifecycle,
@@ -168,33 +155,42 @@ export class RemixProjectRuntime {
         nativeEvents,
         actions,
       });
+      const context = guardProjectContext(
+        projectContext,
+        subscriptions.revoked,
+        reportLateCall,
+      );
 
       await applyProjectPolicy(manifest, actions);
-      keyboardLayout = await createHostKeyboardLayout(this.container, manifest);
-      const mountHost = createProjectMountHost(this.container);
-      styleLinks = await bounded(
-        loadStyles(mountHost.shadowRoot, normalizedBaseUrl, manifest),
+      const projectFrame = await bounded(
+        createProjectFrame(
+          this.container,
+          new URL("project-frame.html", document.baseURI).href,
+        ),
+        10000,
+        "Frame load",
+      );
+      frame = projectFrame;
+      await bounded(
+        loadStyles(projectFrame.document, normalizedBaseUrl, manifest),
         10000,
         "Style load",
       );
       const module = await bounded(
-        loadProjectModule(normalizedBaseUrl, manifest),
+        loadProjectModule(projectFrame, normalizedBaseUrl, manifest),
         15000,
         "Module load",
       );
-      const mounting = Promise.resolve(
-        module.mount(mountHost.mountContainer, context),
+      const unmount = await bounded(
+        Promise.race([
+          Promise.resolve(module.mount(projectFrame.container, context)),
+          projectFrame.navigated.then(() => {
+            throw new Error("Project document navigated during mount");
+          }),
+        ]),
+        30000,
+        "Project mount",
       );
-      void mounting
-        .then((fn) => {
-          if (
-            typeof fn === "function" &&
-            subscriptions.lifecycle.signal.aborted
-          )
-            return fn();
-        })
-        .catch(console.error);
-      const unmount = await bounded(mounting, 30000, "Project mount");
       cleanup = typeof unmount === "function" ? unmount : undefined;
       await RemixCore.setProjectRuntimeState({
         mounted: true,
@@ -214,12 +210,15 @@ export class RemixProjectRuntime {
         actions,
         baseUrl: normalizedBaseUrl,
         events,
-        keyboardLayout,
+        frame: projectFrame,
         manifest,
-        styleLinks,
         subscriptions,
         ...(typeof unmount === "function" ? { unmount } : {}),
       };
+      void projectFrame.navigated.then(() =>
+        this.recoverNavigation(projectFrame),
+      );
+      if (!this.container.hidden) projectFrame.focus();
       events.emit("project:lifecycle", { state: "mounted" });
       return {
         baseUrl: normalizedBaseUrl,
@@ -236,14 +235,14 @@ export class RemixProjectRuntime {
         await bounded(Promise.resolve().then(cleanup), 3000, "Unmount").catch(
           console.error,
         );
-      await keyboardLayout?.dispose().catch(console.error);
+      subscriptions.revoke();
+      frame?.dispose();
+      this.container.replaceChildren();
       await subscriptions.clear().catch(console.error);
       await clearProjectPolicy(actions).catch((cleanupError) => {
         console.warn("Failed to clear project policy", cleanupError);
       });
       clearHostPanel(this.options.hostPanel);
-      removeStyles(styleLinks);
-      clearProjectMountHost(this.container);
       throw error;
     }
   }
@@ -274,22 +273,32 @@ export class RemixProjectRuntime {
         "Unmount",
       ).catch(console.error);
     } finally {
+      current.subscriptions.revoke();
+      current.frame.dispose();
       try {
         await current.subscriptions.clear();
       } finally {
         try {
-          await current.keyboardLayout.dispose();
+          await clearProjectPolicy(current.actions);
         } finally {
-          try {
-            await clearProjectPolicy(current.actions);
-          } finally {
-            clearHostPanel(this.options.hostPanel);
-            removeStyles(current.styleLinks);
-            clearProjectMountHost(this.container);
-          }
+          clearHostPanel(this.options.hostPanel);
         }
       }
     }
+  }
+
+  private async recoverNavigation(frame: ProjectFrame): Promise<void> {
+    while (this.busy) await new Promise((resolve) => setTimeout(resolve, 50));
+    if (this.current?.frame !== frame) return;
+    console.warn("Project document navigated; resetting the project");
+    void RemixCore.managementUpdate({
+      log: "Project document navigated: resetting",
+    }).catch(console.error);
+    await this.reset().catch(console.error);
+  }
+
+  focus(): void {
+    this.current?.frame.focus();
   }
 
   async reset(): Promise<void> {

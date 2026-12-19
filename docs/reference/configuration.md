@@ -22,7 +22,6 @@ export default defineConfig({
     timeout: 30000,
     keyboard: {
       adjust: "resize",
-      nativeAdjust: false,
       state: "hidden",
     },
   },
@@ -79,11 +78,18 @@ sensor | fullSensor | locked | unspecified
 
 ### screen.keyboard
 
-| 필드           | 값                                                                  | 설명                                                                                                                      |
-| -------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `adjust`       | `resize`, `pan`, `nothing`                                          | keyboard가 보일 때 프로젝트 UI를 어떻게 조정할지 지정합니다.                                                              |
-| `nativeAdjust` | `boolean`                                                           | `true`이면 Android native soft-input adjust를 사용합니다. 기본 모드에서는 Host JavaScript layout이 `adjust`를 처리합니다. |
-| `state`        | `unspecified`, `hidden`, `alwaysHidden`, `visible`, `alwaysVisible` | Android에 요청할 keyboard 표시 상태입니다.                                                                                |
+| 필드     | 값                                                                  | 설명                                                                          |
+| -------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `adjust` | `resize`, `pan`, `nothing`                                          | keyboard가 보일 때 프로젝트 화면을 조정하는 방식입니다. 기본값은 `resize`입니다. |
+| `state`  | `unspecified`, `hidden`, `alwaysHidden`, `visible`, `alwaysVisible` | Android에 요청할 keyboard 표시 상태입니다.                                    |
+
+`adjust`는 Android native에서 처리합니다.
+
+| 값        | keyboard가 보일 때                                                                                   |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| `resize`  | 프로젝트 화면이 keyboard 위 영역으로 줄어듭니다. `innerHeight`와 `100vh`가 바뀌고 `resize` event가 발생합니다. |
+| `pan`     | 화면 크기는 그대로이고, 입력 중인 요소가 보이도록 화면 전체가 위로 이동합니다.                       |
+| `nothing` | 화면이 바뀌지 않고 keyboard가 프로젝트 위를 덮습니다.                                                |
 
 ## input
 
