@@ -39,7 +39,7 @@ const RENDERER_URL =
   DEV_URL ?? pathToFileURL(path.join(__dirname, "renderer", "index.html")).href;
 
 const settings = new SettingsStore();
-const iconPath = path.join(__dirname, "renderer", "ic_launcher.png");
+const iconPath = path.join(__dirname, "renderer", "icon.png");
 const broker = new BrokerService();
 const adb = new AdbService(() => settings.data.adbPath);
 let mainWindow: BrowserWindow | undefined;
@@ -86,6 +86,7 @@ app.whenReady().then(async () => {
     console.warn("History storage unavailable", error);
   }
   registerIpc();
+  createMenu();
   createWindow();
   broker.on("state", (snapshot) => emit("state", snapshot));
   broker.on("logs", (entries) => {
@@ -141,6 +142,28 @@ app.on("before-quit", () => {
   adb.stop();
 });
 
+function createMenu(): void {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: "보기",
+        submenu: [
+          { role: "resetZoom" },
+          { role: "zoomIn" },
+          { role: "zoomIn", accelerator: "CmdOrCtrl+=", visible: false },
+          { role: "zoomOut" },
+          ...(app.isPackaged
+            ? []
+            : [
+                { role: "reload" as const },
+                { role: "toggleDevTools" as const },
+              ]),
+        ],
+      },
+    ]),
+  );
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1056,
@@ -151,6 +174,12 @@ function createWindow(): void {
     title: "RemixApp 매니저",
     icon: iconPath,
     backgroundColor: "#1a1816",
+    titleBarStyle: "hidden",
+    titleBarOverlay: {
+      color: "#1a1816",
+      symbolColor: "#f6f1ed",
+      height: 53,
+    },
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -161,6 +190,7 @@ function createWindow(): void {
       devTools: !app.isPackaged,
     },
   });
+  mainWindow.setMenuBarVisibility(false);
   mainWindow.on("close", (e) => {
     if (
       !quitting &&

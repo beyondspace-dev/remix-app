@@ -39,6 +39,14 @@ import androidx.core.view.ViewCompat
 
 @CapacitorPlugin(name = "RemixCore")
 class RemixCorePlugin : Plugin() {
+    private val webViewPackage by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WebView.getCurrentWebViewPackage()
+        } else {
+            null
+        }
+    }
+
     private val management = object : ManagementRuntime.Host {
         override fun state(): JSONObject {
             val screen = implementation.getScreenStatus()
@@ -52,6 +60,8 @@ class RemixCorePlugin : Plugin() {
                 .put("interactive", screen.interactive).put("brightness", screen.brightness)
                 .put("volume", implementation.getMediaVolume().volume)
                 .put("hostVersion", context.packageManager.getPackageInfo(context.packageName, 0).versionName)
+                .put("webViewVersion", webViewPackage?.versionName)
+                .put("webViewPackage", webViewPackage?.packageName)
                 .put("androidVersion", android.os.Build.VERSION.RELEASE)
                 .put("model", android.os.Build.MODEL).put("ip", ip)
                 .put("network", implementation.getNetworkStatus().type)
@@ -370,15 +380,10 @@ class RemixCorePlugin : Plugin() {
     @PluginMethod
     fun getHostInfo(call: PluginCall) {
         val host = context.packageManager.getPackageInfo(context.packageName, 0)
-        val webView = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WebView.getCurrentWebViewPackage()
-        } else {
-            null
-        }
         call.resolve(JSObject().apply {
             put("hostVersion", host.versionName)
-            put("webViewVersion", webView?.versionName)
-            put("webViewPackage", webView?.packageName)
+            put("webViewVersion", webViewPackage?.versionName)
+            put("webViewPackage", webViewPackage?.packageName)
         })
     }
 

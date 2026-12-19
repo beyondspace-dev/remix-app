@@ -1,9 +1,5 @@
 <script lang="ts">
-  const logo = new URL(
-    "../../../app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
-    import.meta.url,
-  ).href;
-
+  import logo from "../../../../icon/icon.svg";
   import PanelsTopLeft from "@lucide/svelte/icons/panels-top-left";
   import Layers from "@lucide/svelte/icons/layers";
   import Send from "@lucide/svelte/icons/send";
@@ -76,7 +72,7 @@
 <div class="shell">
   <header class="mast">
     <div class="brand">
-      <img src={logo} width="40" height="40" alt="" />
+      <img src={logo} width="27" height="26" alt="" />
       RemixApp
     </div>
     <div class="site"><MapPin size={16} />{site || "사이트 미설정"}</div>
@@ -153,7 +149,7 @@
     --rail: clamp(162px, 17vw, 202px);
     display: grid;
     grid-template-columns: var(--rail) minmax(0, 1fr);
-    grid-template-rows: 54px minmax(0, 1fr);
+    grid-template-rows: var(--titlebar) minmax(0, 1fr);
     height: 100dvh;
   }
   .mast {
@@ -161,7 +157,9 @@
     display: flex;
     align-items: center;
     border-bottom: 1px solid var(--line);
-    padding-right: 32px;
+    padding-right: calc(100vw - env(titlebar-area-width, 100vw) + 20px);
+    user-select: none;
+    -webkit-app-region: drag;
   }
   .brand,
   .site,
@@ -175,8 +173,8 @@
     font-size: 21px;
     letter-spacing: -0.8px;
     font-weight: 720;
-    padding-left: 17px;
-    gap: 7px;
+    padding-left: 20px;
+    gap: 10px;
   }
   .site,
   .user {

@@ -15,7 +15,7 @@
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import { store, deviceName } from "../lib/store.svelte";
-  import { READINESS, ago, str, num, percent } from "../lib/format";
+  import { READINESS, ago, str, num, percent, webViewOf } from "../lib/format";
   import type { DeviceView } from "../../shared/protocol";
   let query = $state(""),
     filter = $state("all"),
@@ -34,6 +34,7 @@
       return "MQTT 점검";
     if ((num(d.device.battery) ?? 1) < 0.2 && !d.device.charging)
       return "충전 필요";
+    if (webViewOf(d).outdated) return "WebView 구버전";
     return "";
   }
   const base = $derived(

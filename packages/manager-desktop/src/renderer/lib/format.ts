@@ -2,6 +2,7 @@ import {
   isRecord,
   type BrokerState,
   type CommandStatus,
+  type DeviceView,
   type Readiness,
 } from "../../shared/protocol";
 
@@ -57,6 +58,40 @@ export function str(value: unknown): string | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return undefined;
 }
+
+const MIN_WEBVIEW_MAJOR = 140;
+
+export interface WebViewInfo {
+  version?: string;
+  outdated: boolean;
+  /** What the operator can do about an outdated version. */
+  fix: string;
+}
+
+/** Vendor packages use their own version numbers, so only Chromium-numbered ones are judged. */
+export function webViewOf(device: DeviceView): WebViewInfo {
+  const version = str(device.device.webViewVersion);
+  const name = str(device.device.webViewPackage) ?? "";
+  const chrome = /^com\.(android\.chrome|chrome\.)/.test(name);
+  const google = name.startsWith("com.google.android.webview");
+  const judged = chrome || google || name === "com.android.webview";
+  const outdated =
+    judged && version !== undefined && parseInt(version) < MIN_WEBVIEW_MAJOR;
+  return {
+    version,
+    outdated,
+    fix:
+      chrome || google
+        ? `기기에서 Play 스토어에 로그인해 ${chrome ? "Chrome" : "Android 시스템 WebView"} 앱을 업데이트하세요. 업데이트한 뒤에는 계정을 제거해도 설치된 버전이 유지됩니다.`
+        : "Play 스토어로 업데이트할 수 없는 WebView입니다. 기기의 시스템 업데이트를 확인하세요.",
+  };
+}
+
+export const WEBVIEW_RESPONSE: Record<string, string> = {
+  responsive: "정상",
+  stale: "응답 지연",
+  unavailable: "프로젝트 실행 전",
+};
 
 export interface FlowView {
   name: string;

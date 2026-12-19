@@ -23,6 +23,8 @@
     sessionId,
     str,
     time,
+    WEBVIEW_RESPONSE,
+    webViewOf,
   } from "../lib/format";
   import { deviceName, store } from "../lib/store.svelte";
 
@@ -86,6 +88,7 @@
     constants && isRecord(constants.result) ? constants.result : undefined,
   );
 
+  const webView = $derived(webViewOf(device));
   const battery = $derived(num(device.device.battery));
   const charging = $derived(device.device.charging === true);
   const batteryLow = $derived(battery !== undefined && battery < 0.2);
@@ -199,6 +202,12 @@
       `${percent(device.device.brightness)} / ${percent(device.device.volume)}`,
     ],
     ["호스트 버전", str(device.device.hostVersion)],
+    [
+      "WebView 버전",
+      webView.version
+        ? `${webView.version}${webView.outdated ? " (구버전)" : ""}`
+        : "확인 불가",
+    ],
     ["Android", str(device.device.androidVersion)],
     ["부트 ID", device.presenceBootId],
     ["마지막 하트비트", ago(device.lastHeartbeatAt, store.snapshot.now)],
@@ -206,7 +215,7 @@
   ]);
   const runtimeFields = $derived([
     ["상태", str(device.runtime.status)],
-    ["WebView", str(device.runtime.webview)],
+    ["화면 응답", WEBVIEW_RESPONSE[str(device.runtime.webview) ?? ""]],
     ["Activity", str(device.runtime.activity)],
     ["프로젝트", str(device.runtime.projectId)],
     ["버전", str(device.runtime.version)],
@@ -257,6 +266,14 @@
         이 기기는 지금 명령을 받을 수 없습니다 ({readiness.label}). 명령은 큐에
         쌓이지 않고 건너뜁니다.
       </p>
+    {/if}
+    {#if webView.outdated}
+      <details class="notice-line warn">
+        <summary
+          >WebView {webView.version} · 구버전이라 화면이 다르게 보일 수 있습니다</summary
+        >
+        <p>{webView.fix}</p>
+      </details>
     {/if}
 
     <div class="feedback" role="status">
@@ -528,6 +545,9 @@
             <span class="chip"
               >호스트 {str(device.device.hostVersion) ?? "—"}</span
             >
+            <span class="chip" class:tone-warn={webView.outdated}
+              >WebView {webView.version ?? "확인 불가"}</span
+            >
             <span class="chip"
               >프로젝트 {str(device.runtime.projectId) ?? "—"}
               {str(device.runtime.version) ?? ""}</span
@@ -770,11 +790,11 @@
     --d-text: var(--text);
     --d-lemon: var(--accent);
     position: fixed;
-    inset: 0 0 0 auto;
+    inset: var(--titlebar) 0 0 auto;
     margin: 0;
     width: min(760px, 92vw);
     max-width: none;
-    height: 100vh;
+    height: calc(100dvh - var(--titlebar));
     max-height: none;
     padding: 0;
     border: 0;
@@ -841,6 +861,10 @@
   }
   .notice-line.warn {
     color: var(--warn);
+  }
+  .notice-line p {
+    margin: 6px 0 2px;
+    color: var(--d-text);
   }
   .tabs {
     display: flex;

@@ -13,6 +13,7 @@
   --bad: #ffa598;
   --info: #e3ded6;
   --radius: 6px;
+  --titlebar: max(54px, calc(env(titlebar-area-height, 0px) + 1px));
   --device-surface: #252320;
   color-scheme: dark;
   background: var(--bg);
@@ -69,6 +70,9 @@ pre {
   padding: 14px;
   max-height: 300px;
   overflow: auto;
+}
+dialog::backdrop {
+  top: var(--titlebar);
 }
 button,
 input,

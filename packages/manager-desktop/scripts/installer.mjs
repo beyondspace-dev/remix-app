@@ -35,7 +35,7 @@ writeFileSync(
     author: "remixApp",
   }),
 );
-const ico = resolve(root, "../app/resources/icon.png");
+const ico = resolve(root, "src/renderer/public/icon.png");
 const electronDist = resolve(
   dirname(require.resolve("electron/package.json")),
   "dist",

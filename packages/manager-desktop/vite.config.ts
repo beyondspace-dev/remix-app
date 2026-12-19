@@ -38,15 +38,6 @@ export default defineConfig(({ command }) => ({
     outDir: "../../dist/renderer",
     emptyOutDir: true,
     target: "chrome130",
-    // Electron also loads the Android launcher image for the window and tray.
-    rollupOptions: {
-      output: {
-        assetFileNames: ({ names }) =>
-          names.includes("ic_launcher.png")
-            ? "ic_launcher.png"
-            : "assets/[name]-[hash][extname]",
-      },
-    },
   },
   server: { port: 5173, strictPort: true },
 }));

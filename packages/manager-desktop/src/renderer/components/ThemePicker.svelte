@@ -129,6 +129,8 @@
     max-width: 180px;
   }
   dialog {
+    top: var(--titlebar);
+    max-height: calc(100dvh - var(--titlebar) - 32px);
     background: var(--panel);
     color: var(--text);
     width: min(500px, 90vw);
