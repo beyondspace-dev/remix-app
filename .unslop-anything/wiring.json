@@ -1,0 +1,680 @@
+{
+  "version": 1,
+  "targets": [
+    "packages/manager-desktop/src/renderer"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/App.svelte",
+      "file": "packages/manager-desktop/src/renderer/App.svelte",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onclick connect",
+      "line": 124,
+      "file": "packages/manager-desktop/src/renderer/App.svelte"
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/components/Badge.svelte",
+      "file": "packages/manager-desktop/src/renderer/components/Badge.svelte",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/components/CommandForm.svelte",
+      "file": "packages/manager-desktop/src/renderer/components/CommandForm.svelte",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "values[key]",
+      "line": 86,
+      "file": "packages/manager-desktop/src/renderer/components/CommandForm.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "values[key]",
+      "line": 100,
+      "file": "packages/manager-desktop/src/renderer/components/CommandForm.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "values[key]",
+      "line": 110,
+      "file": "packages/manager-desktop/src/renderer/components/CommandForm.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "values[key]",
+      "line": 115,
+      "file": "packages/manager-desktop/src/renderer/components/CommandForm.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "values[key]",
+      "line": 121,
+      "file": "packages/manager-desktop/src/renderer/components/CommandForm.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onsubmit submit",
+      "line": 82,
+      "file": "packages/manager-desktop/src/renderer/components/CommandForm.svelte"
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/components/ConstantsEditor.svelte",
+      "file": "packages/manager-desktop/src/renderer/components/ConstantsEditor.svelte",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onsubmit apply",
+      "line": 103,
+      "file": "packages/manager-desktop/src/renderer/components/ConstantsEditor.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick delete",
+      "line": 158,
+      "file": "packages/manager-desktop/src/renderer/components/ConstantsEditor.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick backup",
+      "line": 163,
+      "file": "packages/manager-desktop/src/renderer/components/ConstantsEditor.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onchange load",
+      "line": 169,
+      "file": "packages/manager-desktop/src/renderer/components/ConstantsEditor.svelte"
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/index.html",
+      "file": "packages/manager-desktop/src/renderer/index.html",
+      "line": 1
+    },
+    {
+      "kind": "id",
+      "value": "app",
+      "line": 13,
+      "file": "packages/manager-desktop/src/renderer/index.html"
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/lib/format.ts",
+      "file": "packages/manager-desktop/src/renderer/lib/format.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/lib/store.svelte.ts",
+      "file": "packages/manager-desktop/src/renderer/lib/store.svelte.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/main.ts",
+      "file": "packages/manager-desktop/src/renderer/main.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/styles.css",
+      "file": "packages/manager-desktop/src/renderer/styles.css",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/views/Adb.svelte",
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "deviceOwner",
+      "line": 142,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "selected",
+      "line": 171,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "form.deviceId",
+      "line": 266,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "form.groupId",
+      "line": 269,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "form.deviceName",
+      "line": 272,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "form.username",
+      "line": 276,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "form.password",
+      "line": 284,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick run",
+      "line": 123,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick inspect",
+      "line": 223,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick installHost",
+      "line": 231,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick openProvision",
+      "line": 237,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick run",
+      "line": 242,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onsubmit provision",
+      "line": 263,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "id",
+      "value": "provision",
+      "line": 257,
+      "file": "packages/manager-desktop/src/renderer/views/Adb.svelte"
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/views/Commands.svelte",
+      "file": "packages/manager-desktop/src/renderer/views/Commands.svelte",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "mode",
+      "line": 127,
+      "file": "packages/manager-desktop/src/renderer/views/Commands.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "mode",
+      "line": 130,
+      "file": "packages/manager-desktop/src/renderer/views/Commands.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "groupId",
+      "line": 135,
+      "file": "packages/manager-desktop/src/renderer/views/Commands.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "picked",
+      "line": 154,
+      "file": "packages/manager-desktop/src/renderer/views/Commands.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "commandKey",
+      "line": 183,
+      "file": "packages/manager-desktop/src/renderer/views/Commands.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick toggleAll",
+      "line": 144,
+      "file": "packages/manager-desktop/src/renderer/views/Commands.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onsubmit submit",
+      "line": 205,
+      "file": "packages/manager-desktop/src/renderer/views/Commands.svelte"
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/views/Dashboard.svelte",
+      "file": "packages/manager-desktop/src/renderer/views/Dashboard.svelte",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "query",
+      "line": 94,
+      "file": "packages/manager-desktop/src/renderer/views/Dashboard.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "group",
+      "line": 100,
+      "file": "packages/manager-desktop/src/renderer/views/Dashboard.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onkeydown shortcut",
+      "line": 85,
+      "file": "packages/manager-desktop/src/renderer/views/Dashboard.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick store.open",
+      "line": 143,
+      "file": "packages/manager-desktop/src/renderer/views/Dashboard.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick store.sendTo",
+      "line": 199,
+      "file": "packages/manager-desktop/src/renderer/views/Dashboard.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick store.sendTo",
+      "line": 208,
+      "file": "packages/manager-desktop/src/renderer/views/Dashboard.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick store.open",
+      "line": 223,
+      "file": "packages/manager-desktop/src/renderer/views/Dashboard.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick filter",
+      "line": 231,
+      "file": "packages/manager-desktop/src/renderer/views/Dashboard.svelte"
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte",
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "nextSession",
+      "line": 368,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "brightness",
+      "line": 426,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "volume",
+      "line": 441,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "selectedCapability",
+      "line": 564,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "oncancel onCancel",
+      "line": 225,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onpointerdown onPointerDown",
+      "line": 226,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick onClick",
+      "line": 227,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick send",
+      "line": 240,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick close",
+      "line": 243,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onkeydown onTabKey",
+      "line": 269,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick selectTab",
+      "line": 279,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick send",
+      "line": 382,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick send",
+      "line": 387,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick confirmSend",
+      "line": 392,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick send",
+      "line": 404,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick send",
+      "line": 407,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick send",
+      "line": 412,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick send",
+      "line": 415,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick send",
+      "line": 431,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick send",
+      "line": 446,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick confirmSend",
+      "line": 497,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick send",
+      "line": 509,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onsubmit store.sendTo",
+      "line": 578,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick send",
+      "line": 632,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick send",
+      "line": 635,
+      "file": "packages/manager-desktop/src/renderer/views/DeviceDetail.svelte"
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/views/Groups.svelte",
+      "file": "packages/manager-desktop/src/renderer/views/Groups.svelte",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onclick store.open",
+      "line": 123,
+      "file": "packages/manager-desktop/src/renderer/views/Groups.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick act",
+      "line": 150,
+      "file": "packages/manager-desktop/src/renderer/views/Groups.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick act",
+      "line": 156,
+      "file": "packages/manager-desktop/src/renderer/views/Groups.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick act",
+      "line": 161,
+      "file": "packages/manager-desktop/src/renderer/views/Groups.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick act",
+      "line": 172,
+      "file": "packages/manager-desktop/src/renderer/views/Groups.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick act",
+      "line": 176,
+      "file": "packages/manager-desktop/src/renderer/views/Groups.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick act",
+      "line": 180,
+      "file": "packages/manager-desktop/src/renderer/views/Groups.svelte"
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/views/Logs.svelte",
+      "file": "packages/manager-desktop/src/renderer/views/Logs.svelte",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "text",
+      "line": 49,
+      "file": "packages/manager-desktop/src/renderer/views/Logs.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "deviceFilter",
+      "line": 51,
+      "file": "packages/manager-desktop/src/renderer/views/Logs.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "kindFilter",
+      "line": 55,
+      "file": "packages/manager-desktop/src/renderer/views/Logs.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick togglePause",
+      "line": 60,
+      "file": "packages/manager-desktop/src/renderer/views/Logs.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick store.logs",
+      "line": 62,
+      "file": "packages/manager-desktop/src/renderer/views/Logs.svelte"
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/views/Reports.svelte",
+      "file": "packages/manager-desktop/src/renderer/views/Reports.svelte",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "typeFilter",
+      "line": 92,
+      "file": "packages/manager-desktop/src/renderer/views/Reports.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "deviceFilter",
+      "line": 94,
+      "file": "packages/manager-desktop/src/renderer/views/Reports.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "toneFilter",
+      "line": 98,
+      "file": "packages/manager-desktop/src/renderer/views/Reports.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick exportReport",
+      "line": 46,
+      "file": "packages/manager-desktop/src/renderer/views/Reports.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick expanded",
+      "line": 132,
+      "file": "packages/manager-desktop/src/renderer/views/Reports.svelte"
+    },
+    {
+      "kind": "file",
+      "value": "packages/manager-desktop/src/renderer/views/Settings.svelte",
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "url",
+      "line": 78,
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "siteId",
+      "line": 83,
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "clientId",
+      "line": 88,
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "username",
+      "line": 93,
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "password",
+      "line": 99,
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "clearPassword",
+      "line": 110,
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "heartbeatStaleMs",
+      "line": 139,
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte"
+    },
+    {
+      "kind": "field",
+      "value": "adbPath",
+      "line": 179,
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onsubmit save",
+      "line": 58,
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick reconnect",
+      "line": 64,
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick api.disconnect",
+      "line": 70,
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte"
+    },
+    {
+      "kind": "handler",
+      "value": "onclick api",
+      "line": 158,
+      "file": "packages/manager-desktop/src/renderer/views/Settings.svelte"
+    }
+  ]
+}
