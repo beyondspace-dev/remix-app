@@ -87,6 +87,7 @@
           "project.reload",
           "project.rollback",
           "project.constants.set",
+          "device.adminPin.clear",
         ].includes(selected.spec.type)) &&
       !confirm(
         (selected.spec.label ?? selected.spec.type) +

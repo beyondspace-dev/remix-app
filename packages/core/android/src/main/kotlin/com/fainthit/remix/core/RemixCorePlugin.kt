@@ -67,6 +67,7 @@ class RemixCorePlugin : Plugin() {
                 .put("androidVersion", android.os.Build.VERSION.RELEASE)
                 .put("model", android.os.Build.MODEL).put("ip", ip)
                 .put("network", implementation.getNetworkStatus().type)
+                .put("adminPin", adminGate.enabled)
                 .put("deviceOwner", policy.deviceOwner).put("kiosk", policy.lockTaskActive)
                 .put("freeBytes", context.filesDir.usableSpace)
                 .apply {
@@ -87,6 +88,8 @@ class RemixCorePlugin : Plugin() {
             if (channel == "host") {
                 when (type) {
                     "device.screen.sleep" -> implementation.sleepScreen()
+                    "device.adminPin.set" -> adminGate.update(args.getString("pin"))
+                    "device.adminPin.clear" -> adminGate.update(null)
                     "device.identify" -> {
                         implementation.wakeScreen()
                         android.widget.Toast.makeText(context, "remixApp · " + android.os.Build.MODEL, android.widget.Toast.LENGTH_LONG).show()

@@ -30,9 +30,21 @@ export function commandTopic(
     "project.rollback",
     "project.constants.set",
     "project.reload",
+    "device.adminPin.set",
+    "device.adminPin.clear",
   ].includes(type)
     ? "admin"
     : "host";
+}
+
+/** Arguments kept out of the command history. */
+export function historyArgs(
+  type: string,
+  args: Record<string, unknown>,
+): Record<string, unknown> {
+  return ["project.constants.set", "device.adminPin.set"].includes(type)
+    ? {}
+    : args;
 }
 
 const unit = (label: string): ParamSpec => ({
@@ -58,6 +70,14 @@ export const HOST_COMMANDS: readonly CommandSpec[] = [
     parameters: { volume: unit("볼륨") },
   },
   { type: "device.identify", label: "장치 식별" },
+  {
+    type: "device.adminPin.set",
+    label: "관리자 PIN 설정",
+    parameters: {
+      pin: { type: "pin", label: "새 PIN (숫자 4~12자리)", required: true },
+    },
+  },
+  { type: "device.adminPin.clear", label: "관리자 PIN 해제" },
   { type: "project.reset", label: "프로젝트 초기화" },
   { type: "project.rollback", label: "이전 버전으로 롤백" },
   { type: "project.getState", label: "프로젝트 상태 조회" },
@@ -118,6 +138,10 @@ function validateValue(param: ParamSpec, value: unknown): string | null {
       return typeof value === "string" && value.length <= 4096
         ? null
         : "문자열이어야 합니다.";
+    case "pin":
+      return typeof value === "string" && /^[0-9]{4,12}$/.test(value)
+        ? null
+        : "숫자 4~12자리로 입력하세요.";
     case "boolean":
       return typeof value === "boolean" ? null : "참/거짓이어야 합니다.";
     case "integer":

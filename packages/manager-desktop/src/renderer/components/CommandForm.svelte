@@ -21,7 +21,7 @@
   import { untrack } from "svelte";
   const isNumeric = (p: ParamSpec) =>
     p.type === "number" || p.type === "integer";
-  const isText = (p: ParamSpec) => p.type === "string";
+  const isText = (p: ParamSpec) => p.type === "string" || p.type === "pin";
   const isRange = (p: ParamSpec) =>
     isNumeric(p) && p.min !== undefined && p.max !== undefined;
 
@@ -112,7 +112,13 @@
       >
     {:else if isText(p)}
       <label class="field"
-        >{p.label ?? key}<input type="text" bind:value={values[key]} /></label
+        >{p.label ?? key}<input
+          type="text"
+          inputmode={p.type === "pin" ? "numeric" : undefined}
+          maxlength={p.type === "pin" ? 12 : undefined}
+          autocomplete="off"
+          bind:value={values[key]}
+        /></label
       >
     {:else}
       <label class="field"

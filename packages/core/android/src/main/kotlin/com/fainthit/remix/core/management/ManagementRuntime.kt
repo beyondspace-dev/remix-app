@@ -161,7 +161,9 @@ internal object ManagementRuntime {
             require(type.matches(Regex("[a-zA-Z0-9._-]{1,128}")))
             require(cmd.optJSONObject("args") != null)
             if (channel == "host") {
-                val restricted = type in setOf("project.rollback", "project.constants.set", "project.reload")
+                val restricted = type in setOf(
+                    "project.rollback", "project.constants.set", "project.reload", "device.adminPin.set", "device.adminPin.clear",
+                )
                 require(restricted == (topic == "admin")) { "Wrong command topic for permission level" }
             }
             if (channel != "host" || type !in setOf("project.getState", "host.diagnostics", "host.getLogs", "device.identify", "device.screen.wake")) {
