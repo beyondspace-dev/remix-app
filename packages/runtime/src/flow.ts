@@ -1,9 +1,12 @@
+import { REMIX_CREATE_SCOPE } from "@remixapp/sdk";
 import type {
   RemixAppContext,
   RemixFlow,
   RemixFlowOptions,
   RemixFlowScope,
   RemixFlowState,
+  RemixHostAppContext,
+  RemixProjectServices,
   RemixVibrationContext,
 } from "@remixapp/sdk";
 import { createAudio } from "./audio.js";
@@ -79,6 +82,7 @@ function createScopeContext(
   context: RemixFlowScope,
   brightness: BrightnessControl,
   vibration: OwnedVibration,
+  reason: string,
 ): RemixFlowScope {
   const { device, events, manager, resources, session } = context;
   const { signal } = scope.lifecycle;
@@ -106,8 +110,10 @@ function createScopeContext(
       manager: {
         ...manager,
         commands: {
-          register: (type, command) =>
-            scope.add(manager.commands.register(type, command)),
+          register(type, command) {
+            if (signal.aborted) return () => undefined;
+            return scope.add(manager.commands.register(type, command));
+          },
         },
       },
       device: {
@@ -123,8 +129,29 @@ function createScopeContext(
     },
     signal,
     () => undefined,
-    "its flow state ended",
+    reason,
   );
+}
+
+type ManagerCommands = RemixProjectServices["manager"]["commands"];
+
+/** Lets a new owner take over a command that the previous one still holds. */
+function createReplaceableCommands(source: ManagerCommands): ManagerCommands {
+  const owners = new Map<string, () => void>();
+
+  return {
+    register(type, command) {
+      owners.get(type)?.();
+      const unregister = source.register(type, command);
+      const release = () => {
+        if (owners.get(type) !== release) return;
+        owners.delete(type);
+        unregister();
+      };
+      owners.set(type, release);
+      return release;
+    },
+  };
 }
 
 function createFlow(
@@ -237,14 +264,14 @@ function createFlow(
 }
 
 /**
- * Adds `context.flow` and lets project-wide and state-bound requests share the
- * brightness and vibration of the device.
+ * Adds `context.flow` and component scopes, and lets project-wide and scoped
+ * requests share the brightness and vibration of the device.
  */
 export function withFlows(
   source: RemixFlowScope,
   subscriptions: SubscriptionScope,
   onChange: (operator: FlowOperator) => void,
-): RemixAppContext {
+): RemixHostAppContext {
   const { signal } = subscriptions.lifecycle;
   const { device, manager } = source;
   const entries = new Map<string, FlowEntry>();
@@ -262,7 +289,20 @@ export function withFlows(
     },
   };
   const createContext = (scope: SubscriptionScope) =>
-    createScopeContext(scope, context, brightness, vibration);
+    createScopeContext(
+      scope,
+      context,
+      brightness,
+      vibration,
+      "its flow state ended",
+    );
+  const componentContext: RemixFlowScope = {
+    ...context,
+    manager: {
+      ...manager,
+      commands: createReplaceableCommands(manager.commands),
+    },
+  };
   let registered = false;
   let mounted = false;
 
@@ -322,6 +362,27 @@ export function withFlows(
     return entry.flow;
   }
 
+  function createScope() {
+    const owned = new SubscriptionScope();
+    const release = () => {
+      void owned.clear().catch((error: unknown) => {
+        console.error("Failed to clean up a component", error);
+      });
+    };
+    const scope = createScopeContext(
+      owned,
+      componentContext,
+      brightness,
+      vibration,
+      "its component was destroyed",
+    );
+    if (signal.aborted) release();
+    signal.addEventListener("abort", release, {
+      signal: owned.lifecycle.signal,
+    });
+    return { scope, release };
+  }
+
   signal.addEventListener(
     "abort",
     () => {
@@ -333,5 +394,9 @@ export function withFlows(
   );
   subscriptions.add(() => brightness.settled());
 
-  return { ...context, flow: define as RemixAppContext["flow"] };
+  return {
+    ...context,
+    flow: define as RemixAppContext["flow"],
+    [REMIX_CREATE_SCOPE]: createScope,
+  };
 }
