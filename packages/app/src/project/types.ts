@@ -1,5 +1,6 @@
 import type {
   EventBus,
+  FlowOperator,
   ProjectFrame,
   SubscriptionScope,
 } from "@remixapp/runtime";
@@ -38,4 +39,5 @@ export interface RemixProjectStartResult {
 export interface RemixProjectRuntimeOptions {
   onKey?: (event: RemixKeyEvent) => boolean;
   hostPanel?: RemixHostPanelContext;
+  onFlows?: (operator: FlowOperator) => void;
 }

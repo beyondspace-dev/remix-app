@@ -17,7 +17,7 @@ import {
   resolveProjectSource,
   type ProjectSource,
 } from "../project/source.js";
-import { createHostPanelContext } from "@remixapp/runtime";
+import { createFlowPanel, createHostPanelContext } from "@remixapp/runtime";
 
 const RemixPermissions = registerPlugin<{
   prepareStartupPermissions(): Promise<void>;
@@ -32,21 +32,25 @@ declare global {
 export function createHostApp(root: HTMLElement): void {
   const ui = createHostUi(root, { onProjectShown: () => runtime.focus() });
   if (import.meta.env.DEV) installDevHostGlobal(ui);
-  const hostProjectPanel = createHostPanelContext({
-    statusRoot: ui.projectPanelStatus,
-    buttonRoot: ui.projectPanelButtons,
-    setError: (message) => {
+  const panelActions = {
+    setError: (message: string) => {
       ui.hostErrorInfo.textContent = message;
     },
-    setStatus: (message) => {
+    setStatus: (message: string) => {
       ui.hostStatus.textContent = message;
     },
+  };
+  const hostProjectPanel = createHostPanelContext({
+    ...panelActions,
+    statusRoot: ui.projectPanelStatus,
+    buttonRoot: ui.projectPanelButtons,
     statusTags: ["div", "div"],
   });
   const handleHostKey = createAdminKeyHandler(ui);
   const runtime = new RemixProjectRuntime(ui.projectContainer, {
     onKey: () => ui.isAdminVisible(),
     hostPanel: hostProjectPanel,
+    onFlows: createFlowPanel(ui.projectFlows, panelActions),
   });
   let managing = false;
   async function control(type: string, args: Record<string, unknown> = {}) {

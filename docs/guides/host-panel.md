@@ -18,6 +18,8 @@ context.host.panel
 
 Host panel은 project container 밖의 Host UI입니다. project code가 DOM selector로 직접 접근하지 않고 context API를 사용합니다.
 
+`context.flow()`로 정의한 진행 단계는 별도 영역에 자동으로 표시됩니다. 단계 이동 버튼을 직접 만들 필요가 없습니다. 자세한 내용은 [flow로 단계 관리](flow.md)를 참고하세요.
+
 ## 상태 목록 설정
 
 ```ts

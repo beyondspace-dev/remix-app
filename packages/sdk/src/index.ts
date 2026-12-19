@@ -1,4 +1,5 @@
 export type * from "./services.js";
+export type * from "./flow.js";
 export type {
   RemixActionArgsMap,
   RemixActionCall,

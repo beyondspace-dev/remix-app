@@ -30,6 +30,19 @@ export function clearAudioCache(): void {
   preloaded.clear();
 }
 
+/** Releases the files that must not outlive the current mount. */
+export function releaseMountAudio(): void {
+  for (const [url, { unload }] of [...preloaded]) {
+    if (unload !== "never") preloaded.delete(url);
+  }
+}
+
+function releasePlayed(url: string): void {
+  const file = preloaded.get(url);
+  if (file?.unload !== "afterPlay" || !file.played) return;
+  if (![...active].some((sound) => sound.url === url)) preloaded.delete(url);
+}
+
 function getEngine(): AudioContext {
   engine ??= new AudioContext();
   return engine;
@@ -130,6 +143,7 @@ class Sound implements RemixSound {
 
   constructor(
     readonly path: string,
+    readonly url: string,
     private readonly loop: boolean,
     private readonly onClose: () => void,
   ) {
@@ -142,7 +156,6 @@ class Sound implements RemixSound {
   }
 
   async begin(
-    url: string,
     buffer: AudioBuffer | undefined,
     volume: number,
     fadeIn: number,
@@ -154,7 +167,7 @@ class Sound implements RemixSound {
       this.buffer = buffer;
       this.playBuffer(buffer);
     } else {
-      const element = new Audio(url);
+      const element = new Audio(this.url);
       element.loop = this.loop;
       element.onended = () => this.close("finished");
       this.element = element;
@@ -163,7 +176,7 @@ class Sound implements RemixSound {
       await this.playElement(element);
       if (this.closed) return;
       element.onerror = () => {
-        console.error(`Could not play audio: ${url}`);
+        console.error(`Could not play audio: ${this.url}`);
         this.close("stopped");
       };
     }
@@ -266,7 +279,7 @@ class Sound implements RemixSound {
     } catch (error) {
       if (this.closed || this.paused) return;
       if (!element.error) throw error;
-      throw new Error(`Could not load audio: ${element.src}`, { cause: error });
+      throw new Error(`Could not load audio: ${this.url}`, { cause: error });
     }
   }
 }
@@ -281,9 +294,6 @@ export function createAudio(
     "abort",
     () => {
       for (const sound of [...sounds]) sound.close();
-      for (const [file, { unload }] of [...preloaded]) {
-        if (unload !== "never") preloaded.delete(file);
-      }
     },
     { once: true },
   );
@@ -296,18 +306,18 @@ export function createAudio(
     assertVolume(volume);
     assertDuration(fadeIn);
     const previous = overlap ? [] : soundsOf(path);
-    const sound: Sound = new Sound(path, loop, () => {
+    const sound: Sound = new Sound(path, url(path), loop, () => {
       sounds.delete(sound);
-      unloadPlayed(path);
+      releasePlayed(sound.url);
     });
     sounds.add(sound);
     for (const other of previous) other.stop();
 
     try {
       await startEngine();
-      const file = preloaded.get(url(path));
+      const file = preloaded.get(sound.url);
       if (file?.buffer && !sound.closed) file.played = true;
-      await sound.begin(url(path), file?.buffer, volume, fadeIn);
+      await sound.begin(file?.buffer, volume, fadeIn);
     } catch (error) {
       sound.close("stopped");
       signal.throwIfAborted();
@@ -338,12 +348,6 @@ export function createAudio(
 
   function soundsOf(path: string): Sound[] {
     return [...sounds].filter((sound) => sound.path === path);
-  }
-
-  function unloadPlayed(path: string): void {
-    const file = preloaded.get(url(path));
-    if (file?.unload !== "afterPlay" || !file.played) return;
-    if (soundsOf(path).length === 0) preloaded.delete(url(path));
   }
 
   function stop(path: string, fadeOut?: number): void {

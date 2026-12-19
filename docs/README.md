@@ -33,6 +33,7 @@ remixApp Host, SDK, CLI 또는 native bridge 자체를 수정하려면 [저장�
 - [Desktop Manager와 현장 운영](guides/management.md)
 - [resources](guides/resources.md): 원본 경로를 유지하는 runtime 파일
 - [기기 제어](guides/device-control.md): 화면, key, volume, 진동과 상태
+- [flow로 단계 관리](guides/flow.md): 진행 단계, 단계별 자동 정리, Svelte 5 연결
 - [Host panel](guides/host-panel.md): operator status와 action button
 - [문제 해결](guides/troubleshooting.md): config, build, ADB, Host load와 native 진단
 

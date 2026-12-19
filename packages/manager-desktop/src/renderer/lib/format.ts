@@ -1,7 +1,8 @@
-import type {
-  BrokerState,
-  CommandStatus,
-  Readiness,
+import {
+  isRecord,
+  type BrokerState,
+  type CommandStatus,
+  type Readiness,
 } from "../../shared/protocol";
 
 export type Tone = "ok" | "warn" | "bad" | "info" | "muted";
@@ -55,6 +56,30 @@ export function str(value: unknown): string | undefined {
   if (typeof value === "string" && value) return value;
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return undefined;
+}
+
+export interface FlowView {
+  name: string;
+  label: string;
+  current: string;
+  states: { id: string; label: string }[];
+}
+
+export function flowsOf(value: unknown): FlowView[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((flow) => {
+    const name = isRecord(flow) && str(flow.name);
+    if (!name || !Array.isArray(flow.states)) return [];
+    return {
+      name,
+      label: str(flow.label) ?? name,
+      current: str(flow.current) ?? "",
+      states: flow.states.flatMap((state: unknown) => {
+        const id = isRecord(state) && str(state.id);
+        return id ? { id, label: str(state.label) ?? id } : [];
+      }),
+    };
+  });
 }
 
 export function num(value: unknown): number | undefined {

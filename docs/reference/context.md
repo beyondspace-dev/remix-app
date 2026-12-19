@@ -25,6 +25,7 @@ export const mount: RemixAppMount = async (container, context) => {
 | `context.events` | 기기 상태, key, lifecycle, MQTT event 구독 |
 | `context.mqtt` | manifest에 선언된 MQTT 상태 확인과 publish |
 | `context.host` | Host admin panel에 프로젝트별 control 표시 |
+| `context.flow` | 진행 단계 정의와 단계별 자동 정리 (선택) |
 
 ## lifecycle
 
@@ -324,6 +325,32 @@ context.host.panel.status.setText("scene", "Airport");
 
 `set()`은 기존 프로젝트 소유 목록을 교체합니다. `remove(id)`와 `clear()`로 상태 row를 지울 수 있고, button group은 `clear()`로 지웁니다. Host는 프로젝트 종료 시 프로젝트 소유 panel 내용을 정리합니다.
 
+## flow
+
+진행 단계를 상태로 정의하고, 상태를 벗어날 때 그 상태가 시작한 작업을 자동으로 정리합니다. 사용하지 않아도 됩니다.
+
+```ts
+const story = context.flow("story", {
+  standby: {},
+  ranOut: {
+    label: "배터리 부족",
+    enter(scope) {
+      scope.audio.play("audio/low-battery.wav", { loop: true });
+    },
+  },
+});
+
+story.go("ranOut");
+```
+
+| 옵션 | 기본값 | 설명 |
+| --- | --- | --- |
+| `initial` | 첫 번째 상태 | 시작할 상태입니다. |
+| `label` | flow 이름 | 운영자 화면에 보일 이름입니다. |
+| `operator` | `true` | `false`이면 Host panel과 Desktop Manager에 나타나지 않습니다. |
+
+이동 방법, `scope`가 정리하는 범위, 여러 flow와 Svelte 5 연결은 [flow로 단계 관리](../guides/flow.md)를 참고하세요.
+
 ## 관련 문서
 
 - [아키텍처](../concepts/architecture.md)
@@ -332,5 +359,6 @@ context.host.panel.status.setText("scene", "Airport");
 - [이벤트와 상태](events.md)
 - [MQTT](mqtt.md)
 - [기기 제어](../guides/device-control.md)
+- [flow로 단계 관리](../guides/flow.md)
 - [Host panel](../guides/host-panel.md)
 - [CLI](cli.md)

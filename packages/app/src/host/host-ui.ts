@@ -13,6 +13,7 @@ const HostUiDataMap = {
   hostExitButton: "exit-app",
   projectPanelStatus: "project-panel-status",
   projectPanelButtons: "project-panel-buttons",
+  projectFlows: "project-flows",
   hostProjectInfo: "project-info",
   hostSourceInfo: "source-info",
   hostDeviceInfo: "device-info",

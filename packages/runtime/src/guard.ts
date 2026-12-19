@@ -1,4 +1,4 @@
-import type { RemixAppContext } from "@remixapp/sdk";
+import type { RemixFlowScope } from "@remixapp/sdk";
 
 export type LateCallReporter = (path: string, error: Error) => void;
 
@@ -8,16 +8,17 @@ export type LateCallReporter = (path: string, error: Error) => void;
  * Late asynchronous calls reject with `AbortError` so stale flows stop there.
  * Late synchronous calls do nothing. Each path is reported once per mount.
  */
-export function guardProjectContext(
-  context: RemixAppContext,
+export function guardProjectContext<Context extends RemixFlowScope>(
+  context: Context,
   revoked: AbortSignal,
   report: LateCallReporter,
-): RemixAppContext {
+  reason = "the project stopped",
+): Context {
   const reported = new Set<string>();
 
   function late(path: string): Error {
     const error = new DOMException(
-      `context.${path} was called after the project stopped`,
+      `context.${path} was called after ${reason}`,
       "AbortError",
     );
     if (!reported.has(path)) {

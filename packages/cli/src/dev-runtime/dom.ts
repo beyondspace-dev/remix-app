@@ -20,6 +20,7 @@ export function createDevHost(): HTMLElement {
         <div class="remix-dev-project-panel">
           <strong>Project status</strong>
           <dl data-remix-project-panel-status></dl>
+          <div data-remix-project-flows hidden></div>
           <strong>Project buttons</strong>
           <div class="remix-dev-actions" data-remix-project-panel-buttons></div>
         </div>
@@ -90,19 +91,26 @@ export function createDevHost(): HTMLElement {
       overflow-wrap: anywhere;
     }
 
-    .remix-dev-actions {
+    .remix-dev-actions,
+    [data-remix-project-flows] .buttons {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
     }
 
-    .remix-dev-actions button {
+    .remix-dev-actions button,
+    [data-remix-project-flows] button {
       min-height: 34px;
       border: 1px solid #555;
       border-radius: 0;
       background: #111;
       color: #fff;
       font: inherit;
+    }
+
+    [data-remix-project-flows] button[aria-pressed="true"] {
+      background: #ffd43b;
+      color: #111;
     }
 
     .remix-dev-project-panel {

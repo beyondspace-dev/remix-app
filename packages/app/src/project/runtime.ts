@@ -7,6 +7,7 @@ import {
   createProjectFrame,
   createProjectServices,
   guardProjectContext,
+  withFlows,
   type ProjectFrame,
 } from "@remixapp/runtime";
 
@@ -163,7 +164,10 @@ export class RemixProjectRuntime {
         actions,
       });
       const context = guardProjectContext(
-        projectContext,
+        withFlows(projectContext, subscriptions, (operator) => {
+          api.setFlows(operator.flows);
+          this.options.onFlows?.(operator);
+        }),
         subscriptions.revoked,
         reportLateCall,
       );

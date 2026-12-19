@@ -83,7 +83,9 @@ Object.assign(globalThis, {
   },
 });
 
-const { clearAudioCache, createAudio } = await import("../src/audio.ts");
+const { clearAudioCache, createAudio, releaseMountAudio } = await import(
+  "../src/audio.ts"
+);
 const { createScreenHold } = await import("../src/screen-hold.ts");
 
 function setup() {
@@ -154,6 +156,7 @@ test("the unload option decides what the next mount reuses", async () => {
   await audio.preload("changed.wav", { unload: "onReset" });
   assert.equal(decoded, 4);
   controller.abort();
+  releaseMountAudio();
 
   const next = createAudio(new AbortController().signal, (path) => path);
   for (const path of files) (await next.play(path)).stop();
@@ -162,6 +165,26 @@ test("the unload option decides what the next mount reuses", async () => {
   next.unload();
   (await next.play("kept.wav")).stop();
   assert.equal(elements.length, 4);
+});
+
+test("sounds with a shorter life share the preloaded files", async () => {
+  const { audio } = setup();
+  const controller = new AbortController();
+  const scoped = createAudio(controller.signal, (path) => path);
+  await audio.preload(["shared.wav", "waiting.wav"]);
+  const background = await audio.play("shared.wav");
+  await scoped.play("shared.wav");
+  assert.equal(nodes.length, 2);
+  controller.abort();
+  assert.ok(nodes[1].stopped);
+  assert.ok(!nodes[0].stopped);
+  (await audio.play("shared.wav", { overlap: true })).stop();
+  assert.equal(nodes.length, 3);
+  background.stop();
+  (await audio.play("shared.wav")).stop();
+  (await audio.play("waiting.wav")).stop();
+  assert.equal(nodes.length, 4);
+  assert.equal(elements.length, 1);
 });
 
 test("files are released after playback by default", async () => {

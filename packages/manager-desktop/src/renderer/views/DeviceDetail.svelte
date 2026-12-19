@@ -15,6 +15,7 @@
   import {
     ago,
     commandStatus,
+    flowsOf,
     json,
     num,
     percent,
@@ -92,6 +93,9 @@
     device.runtime.sessionState === "running"
       ? str(device.runtime.sessionId)
       : undefined,
+  );
+  const flows = $derived(
+    device.runtime.status === "mounted" ? flowsOf(device.runtime.flows) : [],
   );
   const screenLabel = $derived(
     device.device.interactive === true
@@ -402,6 +406,37 @@
             >
           </div>
         </section>
+
+        {#if flows.length > 0}
+          <section class="sec">
+            <h2>진행 상태</h2>
+            <div class="stack">
+              {#each flows as flow (flow.name)}
+                <div class="flow" role="group" aria-label={flow.label}>
+                  <b>{flow.label}</b>
+                  <div class="row">
+                    {#each flow.states as state (state.id)}
+                      {@const current = state.id === flow.current}
+                      <button
+                        class="small"
+                        class:primary={current}
+                        aria-pressed={current}
+                        disabled={!ready}
+                        onclick={() =>
+                          store.sendTo(
+                            id,
+                            "remix.flow.go",
+                            { flow: flow.name, state: state.id },
+                            "project",
+                          )}>{state.label}</button
+                      >
+                    {/each}
+                  </div>
+                </div>
+              {/each}
+            </div>
+          </section>
+        {/if}
 
         <section class="sec">
           <h2>화면 · 소리</h2>
@@ -718,6 +753,10 @@
 </dialog>
 
 <style>
+  .flow {
+    display: grid;
+    gap: 6px;
+  }
   .feedback {
     position: absolute;
     bottom: 16px;

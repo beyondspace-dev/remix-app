@@ -1,7 +1,7 @@
 import type { EventBus } from "@remixapp/runtime";
 import type {
-  RemixAppContext,
   RemixConstantsContext,
+  RemixFlowScope,
   RemixHostPanelContext,
   RemixLifecycleContext,
   RemixProjectManifest,
@@ -27,7 +27,7 @@ export interface ProjectContextOptions {
 
 export function createProjectContext(
   options: ProjectContextOptions,
-): RemixAppContext {
+): RemixFlowScope {
   return {
     ...options.services,
     lifecycle: options.lifecycle,

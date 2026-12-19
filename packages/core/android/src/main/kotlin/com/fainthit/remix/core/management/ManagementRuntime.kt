@@ -115,6 +115,7 @@ internal object ManagementRuntime {
         if (data.has("sessionId")) {
             runtime.put("sessionId", data.opt("sessionId")).put("sessionState", data.opt("sessionState"))
                 .put("sessionRevision", data.optInt("sessionRevision"))
+                .put("flows", data.optJSONArray("flows"))
             snapshot()
         }
     }

@@ -6,7 +6,8 @@ import type {
   RemixLifecycleContext,
   RemixStorage,
 } from "@remixapp/sdk";
-import { createAudio } from "./audio.js";
+import { createAudio, releaseMountAudio } from "./audio.js";
+import type { FlowView } from "./flow.js";
 
 function store(prefix: string, signal: AbortSignal): RemixStorage {
   const key = (id: string) => prefix + ":" + id;
@@ -53,10 +54,12 @@ export function createProjectServices(
     ended: number | null = null;
   let sessionRevision = 0;
   const running = new Set<AbortController>();
+  let flows: FlowView[] = [];
   let ready = false;
   let dirty = false;
   const snapshot = () => ({
     state,
+    flows,
     sessionId: serial,
     sessionState: session.state,
     sessionRevision,
@@ -182,6 +185,7 @@ export function createProjectServices(
     () => {
       listeners.clear();
       commands.clear();
+      releaseMountAudio();
     },
     { once: true },
   );
@@ -256,6 +260,10 @@ export function createProjectServices(
     services,
     flush,
     execute,
+    setFlows(next: FlowView[]) {
+      flows = next;
+      changed();
+    },
     get sessionRevision() {
       return sessionRevision;
     },

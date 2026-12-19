@@ -3,6 +3,7 @@ import type {
   RemixHostPanelContext,
   RemixHostPanelStatus,
 } from "@remixapp/sdk";
+import type { FlowOperator } from "./flow.js";
 
 export interface HostPanelActionOptions {
   setStatus?(message: string): void;
@@ -71,6 +72,40 @@ export function createHostPanelContext(
         renderHostPanelStatus(options.statusRoot, statusItems, tags);
       },
     },
+  };
+}
+
+/** Renders one group of buttons per flow and marks the current state. */
+export function createFlowPanel(
+  root: HTMLElement | null,
+  options: HostPanelActionOptions,
+): (operator: FlowOperator) => void {
+  return ({ flows, move }) => {
+    if (!root) return;
+    root.hidden = flows.length === 0;
+    root.replaceChildren(
+      ...flows.map((flow) => {
+        const group = document.createElement("div");
+        const title = document.createElement("strong");
+        const buttons = document.createElement("div");
+        title.textContent = flow.label;
+        buttons.className = "buttons";
+        buttons.append(
+          ...flow.states.map(({ id, label }) => {
+            const button = createHostPanelButton(
+              { label, action: () => move(flow.name, id) },
+              options,
+            );
+            button.setAttribute("aria-pressed", String(id === flow.current));
+            return button;
+          }),
+        );
+        group.role = "group";
+        group.ariaLabel = flow.label;
+        group.append(title, buttons);
+        return group;
+      }),
+    );
   };
 }
 

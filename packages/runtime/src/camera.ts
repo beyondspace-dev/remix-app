@@ -7,6 +7,7 @@ import { quietOnAbort } from "./abort.js";
 
 const RETRY_MS = 1000;
 const MAX_RETRY_MS = 10_000;
+const attached = new WeakMap<HTMLVideoElement, () => void>();
 
 function toConstraints(options: RemixCameraOptions): MediaStreamConstraints {
   const { facing = "back", width, height } = options;
@@ -25,8 +26,6 @@ function stopTracks(stream: MediaStream | undefined): void {
 }
 
 export function createCameraContext(signal: AbortSignal): RemixCameraContext {
-  const attached = new Map<HTMLVideoElement, () => void>();
-
   async function attach(
     video: HTMLVideoElement,
     options: RemixCameraOptions,

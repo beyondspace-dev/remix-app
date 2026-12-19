@@ -2,9 +2,9 @@ import { installSimulator, resolveDevManifest } from "./simulator.js";
 import type {
   RemixActionArgsMap,
   RemixActionType,
-  RemixAppContext,
   RemixAppMount,
   RemixAppUnmount,
+  RemixFlowScope,
   RemixHostPanelContext,
   RemixKeyEvent,
   RemixVibrationEffect,
@@ -14,6 +14,7 @@ import {
   EventBus,
   SubscriptionScope,
   bounded,
+  createFlowPanel,
   createHostPanelContext,
   createProjectFrame,
   createCameraContext,
@@ -21,6 +22,7 @@ import {
   createScreenHold,
   clearAudioCache,
   guardProjectContext,
+  withFlows,
   type ProjectFrame,
 } from "@remixapp/runtime";
 
@@ -163,7 +165,14 @@ class RemixDevHost implements RemixDevHostController {
 
     try {
       const context = guardProjectContext(
-        this.createContext(this.events, this.projectSubscriptions),
+        withFlows(
+          this.createContext(this.events, this.projectSubscriptions),
+          this.projectSubscriptions,
+          createFlowPanel(
+            document.querySelector<HTMLElement>("[data-remix-project-flows]"),
+            { setStatus: (status) => this.setStatus(status) },
+          ),
+        ),
         this.projectSubscriptions.revoked,
         (_path, error) => console.warn(error),
       );
@@ -267,7 +276,7 @@ class RemixDevHost implements RemixDevHostController {
   private createContext(
     events: EventBus,
     subscriptions: SubscriptionScope,
-  ): RemixAppContext {
+  ): RemixFlowScope {
     const statusContext = createStatusContext(subscriptions, this.deviceState);
     const keyboardContext = createKeyboardContext(subscriptions);
     const emitKeyboard = () => keyboardContext.emit();

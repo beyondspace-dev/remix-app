@@ -75,6 +75,7 @@ context.manager.commands.register("scene", {
 
 - `context.session.start(id)`, `.end()`, `.reset()`, `.on("started" | "ended" | "reset", fn)`과 `id`, `state`, `startedAt`, `elapsed`를 제공합니다. 프로젝트를 다시 마운트하면 대기 상태로 돌아갑니다.
 - `context.storage.session`, `.project`, `.device`는 get, set, has, remove, clear를 제공합니다. session은 회차 시작·종료·초기화와 프로젝트 시작 시 비웁니다. project는 projectId별로 분리합니다. device는 같은 Host 저장소를 공유합니다. 신뢰하는 콘텐츠용 WebView 저장소로 비밀 정보를 두지 마세요.
+- `context.flow()`로 정의한 진행 단계는 기기 상세의 **진행 상태**에 표시되며 버튼으로 옮길 수 있습니다. [flow로 단계 관리](flow.md)를 참고하세요.
 - `context.audio`로 프로젝트 resources의 음원을 재생합니다. 사용법은 [context.audio](../reference/context.md#audio)를 참고하세요. 프로젝트를 종료하면 자동으로 멈춥니다.
 - 개발 Host는 Constants, 배터리, 충전, 네트워크, MQTT 수신과 규칙 실행을 모의합니다. Record와 Save로 입력을 기록한 후 Replay로 재생합니다. 실제 테스트 서버는 WebSocket MQTT 주소를 직접 입력해 연결합니다.
 

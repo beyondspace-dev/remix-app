@@ -168,6 +168,7 @@ Host project scope가 소유하므로 unmount 시 자동으로 정리됩니다.
 - `context.events.on()` 구독
 - `context.lifecycle.setTimeout()`과 `setInterval()` timer
 - `context.lifecycle.signal`을 사용하는 취소 가능 작업
+- `context.flow()`로 만든 flow와 현재 상태가 시작한 작업
 - 해당 event source가 연 status listener와 native plugin listener
 - project-owned Host panel 내용
 - `context.audio`로 재생한 소리, `screen.keepAwake()` 요청, `device.camera.attach()`로 연 카메라
