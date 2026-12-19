@@ -1,5 +1,19 @@
 # @remixapp/runtime
 
+## 0.6.0
+
+### Minor Changes
+
+- d59e379: Add `componentScope()` to `@remixapp/sdk/svelte`. It returns a context limited to the calling Svelte component and releases its sounds, timers, subscriptions, commands and brightness when the component is destroyed or fails to initialise.
+
+  Raise the runtime API to 7. Projects built with this version need a Host of the same version or newer, so update the Host first.
+
+### Patch Changes
+
+- Updated dependencies [d59e379]
+- Updated dependencies [d59e379]
+  - @remixapp/sdk@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

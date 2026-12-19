@@ -1,5 +1,32 @@
 # @remixapp/app
 
+## 0.6.0
+
+### Minor Changes
+
+- d59e379: Replace the admin PIN prompt with a full screen keypad. A wrong PIN vibrates briefly and closes the screen, and changing the PIN no longer asks for the current one.
+
+  Show whether a device has an admin PIN in Desktop Manager, and set, change or clear it from there.
+
+- d59e379: Keep the system bars hidden when someone swipes from a screen edge while the kiosk is locked. The project still receives the whole touch. Set `screen.blockSystemBars` to `false` to turn this off.
+- d59e379: Add `componentScope()` to `@remixapp/sdk/svelte`. It returns a context limited to the calling Svelte component and releases its sounds, timers, subscriptions, commands and brightness when the component is destroyed or fails to initialise.
+
+  Raise the runtime API to 7. Projects built with this version need a Host of the same version or newer, so update the Host first.
+
+- d59e379: Control devices connected over USB without a broker. Desktop Manager and the CLI offer the same commands as over a broker, also for devices that are not registered. USB is preferred while the same device is connected both ways. The Host must be updated to this version first.
+
+### Patch Changes
+
+- d59e379: Stop the previous project after a deploy. It used to keep running in a hidden WebView when the Host recreated its Activity.
+- Updated dependencies [d59e379]
+- Updated dependencies [d59e379]
+- Updated dependencies [d59e379]
+- Updated dependencies [d59e379]
+- Updated dependencies [d59e379]
+  - @remixapp/core@0.6.0
+  - @remixapp/sdk@0.6.0
+  - @remixapp/runtime@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

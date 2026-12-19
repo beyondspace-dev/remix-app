@@ -1,5 +1,14 @@
 # @remixapp/sdk
 
+## 0.6.0
+
+### Minor Changes
+
+- d59e379: Keep the system bars hidden when someone swipes from a screen edge while the kiosk is locked. The project still receives the whole touch. Set `screen.blockSystemBars` to `false` to turn this off.
+- d59e379: Add `componentScope()` to `@remixapp/sdk/svelte`. It returns a context limited to the calling Svelte component and releases its sounds, timers, subscriptions, commands and brightness when the component is destroyed or fails to initialise.
+
+  Raise the runtime API to 7. Projects built with this version need a Host of the same version or newer, so update the Host first.
+
 ## 0.5.0
 
 ### Minor Changes
