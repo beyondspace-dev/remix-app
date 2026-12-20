@@ -42,6 +42,11 @@ export type {
 
 export { defineConfig } from "./config.js";
 
+export {
+  vibrationPattern,
+  type RemixVibrationPatternOptions,
+} from "./vibration.js";
+
 export type {
   RemixAppContext,
   RemixAppMount,

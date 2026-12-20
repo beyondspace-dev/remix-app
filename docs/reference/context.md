@@ -250,7 +250,7 @@ await context.device.vibration.stop();
 
 미디어 볼륨과 진동 intensity는 `0`부터 `1` 사이입니다. `oneShot` intensity는 0보다 커야 하며 pattern에서는 `0`이 정지 구간입니다. intensity는 생략하면 `1`입니다. 진동 duration의 단위는 ms이며 1 이상의 정수여야 합니다.
 
-`trigger(duration, intensity?)`는 단발 진동을 재생합니다. `play()`는 `oneShot`, `pattern`, `preset` 효과를 재생하며 `stop()`은 현재 진동을 중단합니다. 자세한 사용법은 [기기 제어](../guides/device-control.md)를 참고하세요.
+`trigger(duration, intensity?)`는 단발 진동을 재생합니다. `play()`는 `oneShot`, `pattern`, `preset` 효과를 재생하며 `stop()`은 현재 진동을 중단합니다. pattern은 `vibrationPattern("fff_ 999")`처럼 문자열로도 만들 수 있습니다. 자세한 사용법은 [기기 제어](../guides/device-control.md)를 참고하세요.
 
 ## device.camera
 

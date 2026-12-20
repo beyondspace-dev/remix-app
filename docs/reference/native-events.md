@@ -161,6 +161,8 @@ Activity가 inactive여도 즉시 실행할 수 있습니다.
 }
 ```
 
+`args`에는 [`vibrationPattern()`](../guides/device-control.md#문자열로-패턴-작성)의 결과도 쓸 수 있습니다.
+
 ```ts
 {
   type: "device.vibration.stop",
