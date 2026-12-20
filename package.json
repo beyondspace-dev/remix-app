@@ -12,7 +12,7 @@
     "manager:installer": "pnpm --filter @remixapp/manager-desktop build && pnpm --filter @remixapp/manager-desktop installer debug",
     "dev:app": "pnpm --filter @remixapp/app dev",
     "dev:example": "pnpm --filter remixapp-example dev",
-    "dev:cli": "pnpm --filter @remixapp/cli exec tsup --watch",
+    "dev:cli": "pnpm --filter @remixapp/cli exec tsup --watch . --watch ../runtime/src --watch ../manager/src",
     "dev:sdk": "pnpm --filter @remixapp/sdk exec tsc -p tsconfig.json --watch --preserveWatchOutput",
     "dev:linked": "concurrently --kill-others-on-fail --names CLI,SDK \"pnpm run dev:cli\" \"pnpm run dev:sdk\"",
     "build:app": "pnpm --filter @remixapp/app build",

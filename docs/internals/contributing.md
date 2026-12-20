@@ -71,6 +71,14 @@ pnpm release:check
 pnpm dev:example
 ```
 
+저장소 밖의 프로젝트에서 수정 중인 SDK와 CLI를 쓰려면 프로젝트의 `node_modules/@remixapp/sdk`와 `node_modules/@remixapp/cli`를 이 저장소의 `packages/sdk`와 `packages/cli`로 연결하고 다음 명령을 켜 둡니다.
+
+```sh
+pnpm dev:linked
+```
+
+SDK, CLI, runtime, manager를 수정할 때마다 다시 빌드하고, 브라우저에서 실행되는 코드가 바뀌면 프로젝트의 개발 서버가 새로고침됩니다. `build`, `dev`, `deploy` 명령 자체를 수정했다면 프로젝트의 개발 서버를 다시 시작하세요. `remix.config.ts`의 Vite plugin에서 타입 오류가 나면 프로젝트의 `tsconfig.json`에 `"paths": { "vite": ["./node_modules/vite"] }`를 추가합니다.
+
 Android Host의 web UI만 개발하려면 다음 명령을 사용합니다.
 
 ```sh
