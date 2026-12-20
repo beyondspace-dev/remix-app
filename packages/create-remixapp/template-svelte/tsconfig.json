@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "svelte", "@remixapp/sdk/context", "@remixapp/sdk/svelte"]
   },
-  "include": ["remix.config.ts", "src/**/*.ts", "src/**/*.svelte"]
+  "include": ["remix.config.ts", ".remix/types.d.ts", "src/**/*.ts", "src/**/*.svelte"]
 }

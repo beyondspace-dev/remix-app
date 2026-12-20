@@ -54,6 +54,44 @@ const introUrl = context.resources.url("audio/intro.wav");
 context.resources.url("video/opening.mp4");
 ```
 
+## 경로 검사와 자동 완성
+
+`remix-cli dev`와 `remix-cli build`는 `resources/`의 파일 목록을 `.remix/types.d.ts`에 타입으로 적습니다. `tsconfig.json`의 `include`에 이 파일을 넣으면 `context.resources.url()`과 `context.audio`의 경로가 편집기에서 자동 완성되고, 없는 파일은 오류로 표시됩니다. 새로 만든 프로젝트에는 이미 들어 있습니다.
+
+```json
+"include": ["remix.config.ts", ".remix/types.d.ts", "src/**/*.ts"]
+```
+
+개발 서버가 켜져 있으면 파일을 추가하거나 지울 때 목록이 바로 바뀝니다. 개발 서버를 켠 적이 없는 환경에서는 타입 검사 전에 `remix-cli types`를 실행합니다.
+
+실행 중에 정해지는 경로처럼 검사할 수 없는 값은 타입을 직접 지정합니다.
+
+```ts
+import type { RemixResourcePath } from "@remixapp/sdk";
+
+context.resources.url(`audio/${sceneId}.wav` as RemixResourcePath);
+```
+
+경로를 검사하지 않으려면 `remix.config.ts`에 [`types: { resources: false }`](../reference/configuration.md#types)를 적습니다.
+
+## CSS에서 사용
+
+CSS에서는 `context.resources.url()` 대신 파일 경로를 적습니다. `$resources/`는 프로젝트의 `resources/`를 가리킵니다.
+
+```css
+.lobby {
+  background: url("../resources/images/background.png");
+}
+
+.ending {
+  background: url("$resources/images/ending.png");
+}
+```
+
+VS Code에서는 상대 경로만 자동 완성됩니다. 두 방식 모두 package에 있는 `resources/` 파일을 그대로 사용하므로 CSS 안에 들어가거나 복사되지 않습니다. 없는 파일을 적으면 개발 서버는 오류를 출력하고 build는 실패합니다.
+
+Svelte component의 `<style>`에서도 쓸 수 있습니다. 단, `svelte()`에 `compilerOptions: { css: "injected" }`를 지정하면 component의 CSS가 JavaScript에 들어가 경로를 처리할 수 없으므로 이 옵션을 지웁니다.
+
 ## audio와 video
 
 소리는 `context.audio`로 재생합니다.
@@ -108,7 +146,9 @@ export const mount: RemixAppMount = async (container, context) => {
 ```ts
 function sceneAudio(context: RemixAppContext, sceneId: string): string {
   const safeId = encodeURIComponent(sceneId);
-  return context.resources.url(`audio/scenes/${safeId}.wav`);
+  return context.resources.url(
+    `audio/scenes/${safeId}.wav` as RemixResourcePath,
+  );
 }
 ```
 

@@ -1,5 +1,9 @@
 export type * from "./services.js";
 export type * from "./flow.js";
+export type {
+  RemixConstantValues,
+  RemixResourcePath,
+} from "./project-types.js";
 export { REMIX_CONTEXT_KEY, REMIX_CREATE_SCOPE } from "./context-key.js";
 export type { RemixHostAppContext, RemixScopeHandle } from "./context-key.js";
 export type {
@@ -35,6 +39,7 @@ export type {
   RemixKeyboardPolicy,
   RemixKeyboardState,
   RemixProjectManifest,
+  RemixTypesConfig,
   RemixScreenPolicy,
   RemixScreenOrientation,
   RemixInputPolicy,

@@ -5,6 +5,7 @@ import { buildProject } from './build.js'
 import { devProject } from './dev.js'
 import { deployProject } from './deploy.js'
 import { RemixCliError } from './errors.js'
+import { generateTypes } from './types.js'
 
 async function main(): Promise<void> {
   const [, , command, ...args] = process.argv
@@ -30,6 +31,11 @@ async function main(): Promise<void> {
     return
   }
 
+  if (command === 'types') {
+    console.log(`Created ${await generateTypes(parseTypesOptions(args))}`)
+    return
+  }
+
   if (command !== 'build') {
     throw new RemixCliError(`Unknown command: ${command}`)
   }
@@ -37,6 +43,15 @@ async function main(): Promise<void> {
   const options = parseBuildOptions(args)
   const outputFile = await buildProject(options)
   console.log(`Created ${outputFile}`)
+}
+
+function parseTypesOptions(args: string[]): string {
+  if (args.length === 0) return process.cwd()
+  const [option, value] = args
+  if (option !== '--cwd') throw new RemixCliError(`Unknown option: ${option}`)
+  if (!value) throw new RemixCliError('Missing value for --cwd')
+  if (args.length > 2) throw new RemixCliError(`Unknown option: ${args[2]}`)
+  return value
 }
 
 function parseBuildOptions(args: string[]): { cwd: string; unpack: boolean } {
@@ -196,6 +211,7 @@ function printHelp(): void {
 
 Usage:
   remix-cli build [--cwd <path>] [--unpack]
+  remix-cli types [--cwd <path>]
   remix-cli devices | status | monitor [--device <id> | --group <group>]
   remix-cli command <type> [--project] [--args <json>] (--device <id> | --group <group>)
   remix-cli reset (--device <id> | --group <group>)

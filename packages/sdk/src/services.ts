@@ -1,3 +1,5 @@
+import type { RemixResourcePath } from "./project-types.js";
+
 export type RemixData =
   null | string | number | boolean | RemixData[] | { [key: string]: RemixData };
 export type RemixFields = Record<string, RemixData>;
@@ -125,7 +127,7 @@ export interface RemixAudio {
    * once and take the options of the latest call.
    */
   preload(
-    paths: string | string[],
+    paths: RemixResourcePath | RemixResourcePath[],
     options?: RemixPreloadOptions,
   ): Promise<void>;
 
@@ -133,17 +135,20 @@ export interface RemixAudio {
    * Releases preloaded files, or all of them when `paths` is omitted. Sounds
    * that are playing continue to the end.
    */
-  unload(paths?: string | string[]): void;
+  unload(paths?: RemixResourcePath | RemixResourcePath[]): void;
 
   /**
    * Plays a preloaded file from memory and any other file while reading it.
    *
    * Resolves when playback starts. Use `ended` to wait for its end.
    */
-  play(path: string, options?: RemixPlayOptions): Promise<RemixSound>;
+  play(
+    path: RemixResourcePath,
+    options?: RemixPlayOptions,
+  ): Promise<RemixSound>;
 
   /** Stops every sound playing from the path. */
-  stop(path: string, fadeOut?: number): void;
+  stop(path: RemixResourcePath, fadeOut?: number): void;
 
   stopAll(fadeOut?: number): void;
 }

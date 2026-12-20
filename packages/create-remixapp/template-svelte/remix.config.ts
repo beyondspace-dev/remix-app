@@ -20,6 +20,6 @@ export default defineConfig({
     captureBack: true,
   },
   vite: {
-    plugins: [svelte({ compilerOptions: { css: "injected" } })],
+    plugins: [svelte()],
   },
 });

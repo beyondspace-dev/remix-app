@@ -13,7 +13,9 @@ export const mount: RemixAppMount = async (container, context) => {
   );
 
   const definitions = context.project.manifest.constants ?? {};
-  for (const id of Object.keys(definitions)) {
+  for (const id of Object.keys(definitions) as Array<
+    keyof typeof context.constants
+  >) {
     root.append(line(id, context.constants[id] ?? "Not set"));
   }
   root.append(document.createElement("hr"));

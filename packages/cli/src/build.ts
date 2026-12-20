@@ -25,6 +25,8 @@ import {
   relativeImport,
   unpackedPackageDirName,
 } from "./paths.js";
+import { assetFileName, resourceUrlConfig } from "./resources.js";
+import { writeProjectTypes } from "./types.js";
 import { createZipArchive } from "./zip.js";
 
 export interface BuildOptions {
@@ -45,7 +47,8 @@ interface BuildPaths {
 
 export async function buildProject(options: BuildOptions): Promise<string> {
   const cwd = path.resolve(options.cwd);
-  const { config } = await loadRemixConfig(cwd);
+  const { config, configFile } = await loadRemixConfig(cwd);
+  await writeProjectTypes(cwd, config, configFile);
 
   if (config.projectId === undefined) {
     console.warn(
@@ -165,13 +168,16 @@ async function runViteBuild(
         output: {
           entryFileNames: "index.js",
           chunkFileNames: "[name]-[hash].js",
-          assetFileNames: "[name]-[hash][extname]",
+          assetFileNames: assetFileName,
         },
       },
     },
   };
 
-  const viteConfig = mergeConfig(resolvedUserConfig, requiredConfig);
+  const viteConfig = mergeConfig(
+    mergeConfig(resolvedUserConfig, requiredConfig),
+    resourceUrlConfig(paths.cwd, "build", resolvedUserConfig),
+  );
   await viteBuild(viteConfig);
 }
 

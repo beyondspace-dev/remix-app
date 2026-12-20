@@ -16,6 +16,8 @@ import { createProjectManifest } from "./build.js";
 import { loadRemixConfig, resolveViteConfig } from "./config.js";
 import { openDevBrowser, type DevBrowser } from "./dev-browser.js";
 import { relativeImport } from "./paths.js";
+import { resourceUrlConfig } from "./resources.js";
+import { writeProjectTypes } from "./types.js";
 
 export interface DevOptions {
   cwd: string;
@@ -27,6 +29,7 @@ export interface DevOptions {
 
 const FRAME_PATH = "/project-frame.html";
 const RESOURCES_EVENT = "remix:resources-changed";
+const TYPES_DELAY_MS = 100;
 const FRAME_HTML = `<!doctype html>
 <html>
   <head>
@@ -46,10 +49,12 @@ interface DevPaths {
 
 export async function devProject(options: DevOptions): Promise<ViteDevServer> {
   const cwd = path.resolve(options.cwd);
-  const { config } = await loadRemixConfig(cwd, {
+  const { config, configFile } = await loadRemixConfig(cwd, {
     command: "serve",
     mode: "development",
   });
+  const updateTypes = () => writeProjectTypes(cwd, config, configFile);
+  await updateTypes();
 
   const entryFile = path.resolve(cwd, config.entry);
   const styleFiles = (config.styles ?? []).map((style) =>
@@ -81,7 +86,7 @@ export async function devProject(options: DevOptions): Promise<ViteDevServer> {
 
   const server = await createDevServer(paths, config.vite, options);
   installIndexMiddleware(server, paths);
-  watchResources(server, paths);
+  watchResources(server, paths, updateTypes);
 
   await server.listen();
   server.printUrls();
@@ -150,7 +155,12 @@ async function createDevServer(
     server: serverOptions,
   };
 
-  return await createServer(mergeConfig(resolvedUserConfig, requiredConfig));
+  return await createServer(
+    mergeConfig(
+      mergeConfig(resolvedUserConfig, requiredConfig),
+      resourceUrlConfig(paths.cwd, "serve", resolvedUserConfig),
+    ),
+  );
 }
 
 function installIndexMiddleware(server: ViteDevServer, paths: DevPaths): void {
@@ -172,11 +182,23 @@ function installIndexMiddleware(server: ViteDevServer, paths: DevPaths): void {
   });
 }
 
-function watchResources(server: ViteDevServer, paths: DevPaths): void {
+function watchResources(
+  server: ViteDevServer,
+  paths: DevPaths,
+  updateTypes: () => Promise<unknown>,
+): void {
   const resources = path.join(paths.cwd, "resources") + path.sep;
-  server.watcher.on("all", (_event, file) => {
+  let typesTimer: ReturnType<typeof setTimeout> | undefined;
+  server.watcher.on("all", (event, file) => {
     if (!path.resolve(file).startsWith(resources)) return;
     server.ws.send({ type: "custom", event: RESOURCES_EVENT });
+    if (event !== "add" && event !== "unlink") return;
+    clearTimeout(typesTimer);
+    typesTimer = setTimeout(() => {
+      updateTypes().catch((error: unknown) => {
+        server.config.logger.error(`Failed to update project types: ${error}`);
+      });
+    }, TYPES_DELAY_MS);
   });
 }
 

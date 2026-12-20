@@ -106,6 +106,8 @@ function validateRemixConfig(value: unknown, cwd: string): RemixConfig {
     fail('remix config field "kiosk" must be a boolean');
   }
 
+  validateTypes(value.types);
+
   const constants = validateConstants(value.constants);
   validateRuntimeTemplates(
     {
@@ -204,6 +206,21 @@ function validateRemixConfig(value: unknown, cwd: string): RemixConfig {
       fail(
         `remix config field "${field}" must use a project-relative path: ${path.relative(cwd, filePath)}`,
       );
+    }
+  }
+}
+
+function validateTypes(value: unknown): void {
+  if (value === undefined || typeof value === "boolean") return;
+  if (!isRecord(value)) {
+    fail('remix config field "types" must be a boolean or an object');
+  }
+  for (const [name, enabled] of Object.entries(value)) {
+    if (name !== "constants" && name !== "resources") {
+      fail(`remix config field "types" contains unsupported option: ${name}`);
+    }
+    if (enabled !== undefined && typeof enabled !== "boolean") {
+      fail(`remix config field "types.${name}" must be a boolean`);
     }
   }
 }

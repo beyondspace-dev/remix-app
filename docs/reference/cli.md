@@ -16,9 +16,10 @@ npm run deploy
 | ------------------ | ----------------------------------------------------- |
 | `remix-cli dev`    | 브라우저 개발 Host와 Vite 개발 서버를 실행합니다.     |
 | `remix-cli build`  | source config를 검증하고 `.remixprj`를 만듭니다.      |
+| `remix-cli types`  | 프로젝트의 constants와 resources 타입을 만듭니다.     |
 | `remix-cli deploy` | 프로젝트를 빌드하고 연결된 Android Host에 설치합니다. |
 
-`--cwd <path>`는 dev, build, deploy에서 프로젝트 루트를 지정합니다. 생략하면 현재 작업 디렉터리를 사용합니다.
+`--cwd <path>`는 dev, build, types, deploy에서 프로젝트 루트를 지정합니다. 생략하면 현재 작업 디렉터리를 사용합니다.
 
 ## 프로젝트 생성
 
@@ -106,6 +107,14 @@ remix-cli build --unpack
 ```
 
 manifest, CSS 병합, asset 또는 resources 복사 문제를 확인할 때 사용합니다.
+
+## types
+
+```text
+remix-cli types [--cwd <path>]
+```
+
+[constants와 resources 경로를 검사하는 타입](configuration.md#types)을 `.remix/types.d.ts`에 만듭니다. `dev`와 `build`도 이 파일을 만들므로, 프로젝트를 새로 받은 직후나 CI처럼 타입 검사만 실행할 때 사용합니다. 새로 만든 프로젝트의 `typecheck` script에는 이미 들어 있습니다.
 
 ## deploy
 

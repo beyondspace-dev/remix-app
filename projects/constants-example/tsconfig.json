@@ -4,5 +4,5 @@
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "include": ["remix.config.ts", "src/**/*.ts"]
+  "include": ["remix.config.ts", ".remix/types.d.ts", "src/**/*.ts"]
 }
