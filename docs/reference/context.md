@@ -378,7 +378,9 @@ story.go("ranOut");
 | `label` | flow 이름 | 운영자 화면에 보일 이름입니다. |
 | `operator` | `true` | `false`이면 Host panel과 Desktop Manager에 나타나지 않습니다. |
 
-이동 방법, `scope`가 정리하는 범위, 여러 flow와 Svelte 5 연결은 [flow로 단계 관리](../guides/flow.md)를 참고하세요.
+상태에 값을 넘기려면 `enter`의 두 번째 인자에 타입을 적고 `go(state, { args })`로 이동합니다. 현재 인자와 scope는 `entry`나 `expect(state)`로 읽습니다. 현재 상태의 순서는 `story.is(">=", "ranOut")`처럼 비교합니다.
+
+이동 방법, 인자, `scope`가 정리하는 범위, 여러 flow와 Svelte 5 연결은 [flow로 단계 관리](../guides/flow.md)를 참고하세요.
 
 Svelte 5에서는 `@remixapp/sdk/svelte`의 `componentScope()`로 component가 사라질 때 정리되는 context를 만들 수 있습니다. 자세한 내용은 [Svelte component의 scope](../guides/svelte-scope.md)를 참고하세요.
 

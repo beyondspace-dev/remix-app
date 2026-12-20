@@ -44,7 +44,7 @@ internal object ProjectSlots {
             require(json.getString("entry") == "src/index.js" && json.getJSONArray("styles").length() == 1 &&
                 json.getJSONArray("styles").getString(0) == "src/style.css" &&
                 File(staging,"src/index.js").isFile && File(staging,"src/style.css").isFile) { "Incomplete project" }
-            require(json.optInt("formatVersion",1) == 1 && json.optInt("runtimeApiVersion",1) in 2..7) {
+            require(json.optInt("formatVersion",1) == 1 && json.optInt("runtimeApiVersion",1) in 2..8) {
                 "Incompatible project format or runtime API"
             }
             require(staging.listFiles()?.none { it.name.startsWith(".remix-") } == true)

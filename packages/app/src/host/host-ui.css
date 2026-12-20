@@ -184,6 +184,10 @@
   gap: 16px;
 }
 
+[data-host-admin] .flows button[aria-pressed="true"]:disabled {
+  opacity: 1;
+}
+
 [data-host-admin] .flows strong {
   display: block;
   margin-bottom: 8px;

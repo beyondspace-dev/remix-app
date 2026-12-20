@@ -26,6 +26,8 @@
 | 진행 단계가 바뀔 때까지 | [flow](flow.md)의 `enter(scope)` |
 | component가 화면에 있는 동안 | `componentScope()` |
 
+여러 component가 한 상태의 scope를 함께 쓰려면 [flow의 `expect()`](flow.md#현재-인자와-scope-읽기)로 읽습니다.
+
 ## 호출 위치
 
 `onMount()`처럼 component의 `<script>`에서 바로 호출합니다. click handler나 timer 안에서 호출하면 오류가 발생합니다. 미리 만들어 둔 `scope`는 어디서든 쓸 수 있습니다.

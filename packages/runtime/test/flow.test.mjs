@@ -373,6 +373,109 @@ test("operators see and move only the flows meant for them", async () => {
   assert.throws(() => handler({ flow: "story", state: "x" }), /no state/);
 });
 
+test("a state receives args and enters again when they are given", async () => {
+  const { context } = setup();
+  const entered = [];
+  const flow = context.flow("app", {
+    home: {},
+    messages: {
+      enter(scope, args) {
+        entered.push([scope, args]);
+      },
+    },
+  });
+  assert.equal(flow.entry.state, "home");
+  assert.equal(flow.entry.args, undefined);
+
+  const mom = { threadId: "mom" };
+  assert.equal(flow.go("messages", { args: mom, from: "home" }), true);
+  const first = flow.expect("messages");
+  assert.equal(first, flow.entry);
+  assert.equal(first.args, mom);
+  assert.deepEqual(entered, [[first.scope, mom]]);
+
+  assert.equal(flow.go("messages"), false);
+  assert.equal(
+    flow.go("messages", { args: { threadId: "dad" }, from: "home" }),
+    false,
+  );
+  assert.equal(flow.entry, first);
+
+  assert.equal(flow.go("messages", { args: { threadId: "dad" } }), true);
+  assert.equal(flow.entry.args.threadId, "dad");
+  assert.equal(first.args.threadId, "mom");
+  assert.equal(first.scope.lifecycle.signal.aborted, true);
+  assert.equal(flow.entry.scope.lifecycle.signal.aborted, false);
+  assert.equal(entered.length, 2);
+
+  flow.go("home");
+  assert.throws(() => flow.expect("messages"), /is in state "home"/);
+  assert.throws(() => flow.expect("nope"), /has no state "nope"/);
+  assert.throws(() => flow.go("messages"), /needs args to enter "messages"/);
+  assert.equal(flow.current, "home");
+  assert.equal(flow.entry.scope.lifecycle.signal.aborted, false);
+});
+
+test("the entry is ready before its state is entered", async () => {
+  const { context, events, holds } = setup({ mounted: false });
+  let entered;
+  const flow = context.flow("app", {
+    home: { enter: (scope) => void (entered = scope) },
+    other: {},
+  });
+  const { scope } = flow.entry;
+  scope.device.screen.keepAwake();
+  await settle();
+  assert.equal(entered, undefined);
+  assert.equal(holds.at(-1), true);
+  events.emit("project:lifecycle", { state: "mounted" });
+  assert.equal(entered, scope);
+
+  const seen = [];
+  flow.subscribe(() => seen.push(flow.entry.scope.lifecycle.signal.aborted));
+  flow.go("other");
+  await settle();
+  assert.deepEqual(seen, [false, false]);
+  assert.equal(scope.lifecycle.signal.aborted, true);
+  assert.equal(holds.at(-1), false);
+});
+
+test("a preset lets operators, next and initial enter a state with args", () => {
+  const { context, commands, updates } = setup();
+  const entered = [];
+  const states = {
+    home: {},
+    call: {
+      preset: { caller: "mom" },
+      enter: (_scope, args) => void entered.push(args.caller),
+    },
+    messages: { enter(_scope, _args) {} },
+  };
+  const flow = context.flow("app", states);
+  assert.deepEqual(updates.at(-1).flows[0].states, [
+    { id: "home", label: "home" },
+    { id: "call", label: "call" },
+    { id: "messages", label: "messages", disabled: true },
+  ]);
+  const { handler } = commands.get("remix.flow.go");
+  handler({ flow: "app", state: "call" });
+  flow.go("call", { args: { caller: "dad" } });
+  flow.go("home");
+  flow.next();
+  assert.deepEqual(entered, ["mom", "dad", "mom"]);
+  assert.throws(() => flow.next(), /needs args/);
+  assert.throws(() => handler({ flow: "app", state: "messages" }), /needs args/);
+  assert.equal(flow.current, "call");
+
+  assert.throws(
+    () => context.flow("app", states, { initial: "messages" }),
+    /needs args/,
+  );
+  assert.equal(flow.go("home"), true);
+  const started = context.flow("second", states, { initial: "call" });
+  assert.equal(started.entry.args.caller, "mom");
+});
+
 test("defining a flow again replaces the earlier one", async (t) => {
   t.mock.method(console, "warn", () => undefined);
   const { context, updates } = setup();
@@ -510,4 +613,32 @@ test("component scopes end with the project", async () => {
   await assert.rejects(late.scope.mqtt.publish("main", "t", "p"), {
     name: "AbortError",
   });
+});
+
+test("the current state is compared in the defined order", () => {
+  const { context } = setup();
+  const flow = context.flow("story", { c: {}, a: {}, b: {} });
+  const compare = (state) =>
+    ["<", "<=", ">", ">="].filter((order) => flow.is(order, state));
+  assert.deepEqual(compare("c"), ["<=", ">="]);
+  assert.deepEqual(compare("a"), ["<", "<="]);
+  flow.go("b");
+  assert.deepEqual(compare("a"), [">", ">="]);
+  assert.deepEqual(compare("b"), ["<=", ">="]);
+  flow.go("c");
+  assert.deepEqual(compare("b"), ["<", "<="]);
+  assert.throws(() => flow.is(">=", "missing"), /no state "missing"/);
+  assert.throws(() => flow.is("=", "a"), /Invalid flow comparison: =/);
+});
+
+test("integer state names are reported because they lose their order", (t) => {
+  const { context } = setup();
+  const warn = t.mock.method(console, "warn", () => undefined);
+  context.flow("fine", { "4-7": {}, "01": {}, step1: {}, "1.5": {} });
+  context.flow("single", { 1: {} });
+  assert.equal(warn.mock.callCount(), 0);
+  const flow = context.flow("story", { intro: {}, 2: {}, 1: {} });
+  assert.deepEqual(flow.states, ["1", "2", "intro"]);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(warn.mock.calls[0].arguments[0], /"story".*\(1, 2\)/);
 });

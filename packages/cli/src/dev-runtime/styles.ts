@@ -527,6 +527,10 @@ dd {
 [data-log] time {
   color: var(--sub);
   margin-right: 8px;
+.flows button[aria-pressed="true"]:disabled {
+  opacity: 1;
+}
+
 }
 
 [data-log] b {

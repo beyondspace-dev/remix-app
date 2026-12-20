@@ -87,12 +87,13 @@ export function createFlowPanel(
         title.textContent = flow.label;
         buttons.className = "buttons";
         buttons.append(
-          ...flow.states.map(({ id, label }) => {
+          ...flow.states.map(({ id, label, disabled = false }) => {
             const button = createHostPanelButton(
               { label, action: () => move(flow.name, id) },
               options,
             );
             button.setAttribute("aria-pressed", String(id === flow.current));
+            button.disabled = disabled;
             return button;
           }),
         );

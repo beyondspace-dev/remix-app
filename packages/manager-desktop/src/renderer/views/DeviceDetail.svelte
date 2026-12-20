@@ -464,7 +464,7 @@
                         class="small"
                         class:primary={current}
                         aria-pressed={current}
-                        disabled={!ready}
+                        disabled={!ready || state.disabled}
                         onclick={() =>
                           store.sendTo(
                             id,
@@ -851,6 +851,9 @@
   .flow {
     display: grid;
     gap: 6px;
+  }
+  .flow button[aria-pressed="true"]:disabled {
+    opacity: 1;
   }
   .feedback {
     position: absolute;
