@@ -14,7 +14,7 @@
     "android:build": "cd android && .\\gradlew.bat :app:assembleDebug"
   },
   "dependencies": {
-    "@capacitor/core": "^8.4.0",
+    "@capacitor/core": "^9.2.0",
     "@remixapp/core": "workspace:*",
     "@remixapp/runtime": "workspace:*",
     "@remixapp/sdk": "workspace:*"
