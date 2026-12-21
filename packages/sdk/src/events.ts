@@ -35,6 +35,16 @@ export interface RemixEventMap {
   "device:key": RemixKeyEvent;
 
   /**
+   * The screen just turned on. It may still show the lock screen.
+   */
+  "device:screen:on": RemixScreenPowerEvent;
+
+  /**
+   * The screen just turned off.
+   */
+  "device:screen:off": RemixScreenPowerEvent;
+
+  /**
    * Battery status updates emitted by the Host.
    */
   "device:status:battery": RemixBatteryStatus;
@@ -45,7 +55,9 @@ export interface RemixEventMap {
   "device:status:network": RemixNetworkStatus;
 
   /**
-   * Screen status updates emitted by the Host.
+   * Screen settings and status. It is also emitted on subscription and when a
+   * setting changes, so use `device:screen:on` and `device:screen:off` to react
+   * to the screen itself.
    */
   "device:status:screen": RemixScreenStatus;
 
@@ -83,6 +95,18 @@ export interface RemixKeyEvent {
    * Whether the key was pressed or released.
    */
   action: "down" | "up";
+}
+
+/**
+ * The moment the screen turns on or off.
+ */
+export interface RemixScreenPowerEvent {
+  /**
+   * Whether the screen is only off for a moment because
+   * `context.device.screen.keepAwake()` turns it on again. The matching
+   * `device:screen:on` has the same value.
+   */
+  held: boolean;
 }
 
 /**

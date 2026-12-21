@@ -110,6 +110,19 @@ await context.device.screen.setTimeout(undefined);
 
 system setting 변경 권한과 device policy에 따라 적용 또는 복원이 제한될 수 있습니다.
 
+개발 서버에서는 [**자동 화면 꺼짐**](../reference/cli.md#화면-끄고-켜기)을 켜면 이 시간 뒤에 화면이 꺼집니다.
+
+## 화면이 켜지고 꺼질 때
+
+```ts
+context.events.on("device:screen:off", ({ held }) => {
+  if (!held) lock();
+});
+context.events.on("device:screen:on", () => updateClock());
+```
+
+`held`는 `keepAwake()` 때문에 곧 다시 켜지는 꺼짐이면 `true`입니다. 자세한 내용은 [화면 켜짐과 꺼짐](../reference/events.md#화면-켜짐과-꺼짐)을 참고하세요.
+
 ## 화면과 keyboard 상태
 
 ```ts
@@ -184,6 +197,8 @@ await context.device.audio.setVolume(0.5);
 volume을 임시로 바꿨다가 되돌려야 한다면 이전 값을 project state에 보관하고 적절한 scene 종료 시 복원합니다. Host project cleanup이 project 이전 media volume을 자동 복원한다고 가정하지 마세요.
 
 ## 진동
+
+Host는 화면을 길게 누를 때 Android WebView가 내는 짧은 진동을 끕니다. 터치에 진동이 필요하면 아래 API로 직접 재생합니다.
 
 ### 단발 진동
 
@@ -297,6 +312,8 @@ await context.device.vibration.stop();
 
 진동 관련 Promise는 실제 진동이 끝났을 때가 아니라 Host가 요청을 처리했을 때 resolve됩니다. 반복 진동은 프로젝트가 unmount되거나 교체될 때 Host가 자동으로 중단합니다.
 
+Android는 화면이 꺼질 때 앱의 진동을 중단합니다. `keepAwake()`로 화면을 유지하는 중이면 Host가 화면을 다시 켠 뒤 반복 진동을 처음부터 다시 재생합니다. 단발 진동과 반복하지 않는 pattern은 다시 재생하지 않습니다.
+
 intensity는 요청 세기입니다. 세기 조절을 지원하지 않는 기기에서는 모든 양수 intensity가 일반 ON 진동으로 처리될 수 있습니다. 기기에 vibrator가 없거나 OS 정책상 진동이 제한되면 실제 feedback이 없을 수 있습니다.
 
 ### 개발 서버에서 확인
@@ -344,7 +361,7 @@ void prepareScene(context).catch((error) => {
 });
 ```
 
-browser 개발 Host는 가능한 동작을 simulation합니다. vibration의 duration, pattern과 반복 흐름은 확인할 수 있지만 intensity와 preset은 브라우저 기능에 맞춰 근사합니다. 실제 system brightness, timeout, kiosk, hardware key, volume step과 vibration은 Android 기기에서 검증합니다.
+browser 개발 Host는 가능한 동작을 simulation합니다. vibration의 duration, pattern과 반복 흐름은 확인할 수 있지만 intensity와 preset은 브라우저 기능에 맞춰 근사합니다. 실제 system brightness, 정확한 timeout, kiosk, hardware key, volume step과 vibration은 Android 기기에서 검증합니다.
 
 ## 관련 문서
 

@@ -346,6 +346,7 @@ export function createProjectManifest(config: {
                 normalizeRemixActionCall(action, { nativeEvents: true }),
               ),
               expiresIn: rule.expiresIn ?? 10_000,
+              waitForResume: rule.waitForResume ?? false,
             })),
           },
         }),

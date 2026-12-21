@@ -245,7 +245,7 @@ nativeEvents: {
 }
 ```
 
-`activityState`는 `inactive`, `resumed`, `always` 중 하나이며 생략하면 `always`입니다. `when`의 key는 event payload의 dot path입니다. 값 직접 비교 외에 `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `contains`, `exists` matcher를 사용할 수 있습니다. `actions`는 비어 있을 수 없으며 `expiresIn`을 지정하면 1 이상의 정수 ms여야 합니다.
+`activityState`는 `inactive`, `resumed`, `always` 중 하나이며 생략하면 `always`입니다. `when`의 key는 event payload의 dot path입니다. 값 직접 비교 외에 `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `contains`, `exists` matcher를 사용할 수 있습니다. `actions`는 비어 있을 수 없으며 `expiresIn`을 지정하면 1 이상의 정수 ms여야 합니다. WebView action은 화면이 꺼져 있어도 바로 전달하며, `waitForResume: true`를 지정하면 Activity가 resume될 때까지 보류합니다.
 
 `host.panel.buttons.set`처럼 callback을 포함하는 context 전용 기능은 `nativeEvents` action으로 사용할 수 없습니다.
 

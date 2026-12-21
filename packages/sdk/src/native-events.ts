@@ -30,6 +30,11 @@ export interface RemixNativeEventRule {
   when?: Record<string, RemixNativeEventPrimitive | RemixNativeEventMatcher>;
   actions: RemixNativeEventAction[];
   expiresIn?: number;
+  /**
+   * Holds WebView actions until the Activity resumes. Defaults to `false`,
+   * which sends them to the WebView even while the screen is off.
+   */
+  waitForResume?: boolean;
 }
 
 export interface RemixNativeEventsConfig {
@@ -42,6 +47,7 @@ export interface RemixNativeEventProjectRule {
   when: Record<string, RemixNativeEventPrimitive | RemixNativeEventMatcher>;
   actions: RemixNormalizedActionCall[];
   expiresIn: number;
+  waitForResume: boolean;
 }
 
 export interface RemixNativeEventsProjectConfig {

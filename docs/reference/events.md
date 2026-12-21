@@ -63,6 +63,8 @@ export const mount: RemixAppMount = () => {
 | 이벤트 | payload | 발생 원천 |
 | --- | --- | --- |
 | `device:key` | `RemixKeyEvent` | Host가 capture한 hardware key |
+| `device:screen:on` | `RemixScreenPowerEvent` | 화면이 켜진 순간 |
+| `device:screen:off` | `RemixScreenPowerEvent` | 화면이 꺼진 순간 |
 | `device:status:battery` | `RemixBatteryStatus` | Android 배터리 상태 |
 | `device:status:network` | `RemixNetworkStatus` | 연결 및 network transport |
 | `device:status:screen` | `RemixScreenStatus` | interactive, 밝기, timeout, 방향 |
@@ -121,7 +123,30 @@ interface RemixNetworkStatus {
 
 `connected`는 사용할 수 있는 network의 존재를 나타내는 best-effort 상태입니다. 특정 broker 또는 server에 실제로 연결할 수 있다는 보장은 아니므로 서비스 연결 상태와 구분합니다.
 
+## 화면 켜짐과 꺼짐
+
+```ts
+context.events.on("device:screen:off", ({ held }) => {
+  if (!held) lock();
+});
+context.events.on("device:screen:on", () => updateClock());
+```
+
+화면이 실제로 켜지거나 꺼질 때만 발생합니다. 구독할 때나 밝기, 방향, `keepAwake()` 같은 설정이 바뀔 때는 발생하지 않습니다.
+
+```ts
+interface RemixScreenPowerEvent {
+  held: boolean;
+}
+```
+
+`held`는 `context.device.screen.keepAwake()`로 유지하는 중에 전원 버튼을 눌러 잠깐 꺼졌다가 바로 다시 켜지는 경우에 `true`입니다. 이어지는 `device:screen:on`도 같은 값을 전달합니다.
+
+`device:screen:on`은 화면이 켜졌다는 뜻이며, 잠금이 풀렸거나 project가 보인다는 뜻은 아닙니다. 다시 보이는 때는 `project:lifecycle`의 `resumed`로 확인합니다.
+
 ## screen 상태
+
+화면 설정과 상태를 알립니다. 구독을 시작할 때, 앱으로 돌아올 때와 설정이 바뀔 때도 발생합니다. 화면이 켜지고 꺼지는 순간은 [`device:screen:on`과 `device:screen:off`](#화면-켜짐과-꺼짐)를 사용합니다.
 
 ```ts
 interface RemixScreenStatus {

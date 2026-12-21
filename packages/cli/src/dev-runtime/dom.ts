@@ -29,6 +29,10 @@ const DEV_HTML = `
             <button type="button" data-screen-power="on">켬</button>
             <button type="button" data-screen-power="off">끔</button>
           </div>
+          <div class="split">
+            <label class="check"><input data-screen-timeout type="checkbox">자동 화면 꺼짐</label>
+            <span class="hint" data-screen-timeout-text></span>
+          </div>
         </section>
         <section>
           <h2>배터리와 네트워크</h2>

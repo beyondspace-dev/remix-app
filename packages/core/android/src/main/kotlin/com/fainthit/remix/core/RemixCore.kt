@@ -8,7 +8,6 @@ import android.app.admin.DevicePolicyManager
 import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
-import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -55,7 +54,7 @@ class RemixCore(private val activity: Activity) {
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private var systemUiMode = SystemUiMode(immersive = false, hideSystemBars = false, blockSystemBars = false)
     private var keepScreenOn = false
-    private var screenHoldReceiver: BroadcastReceiver? = null
+    private var screenHold = false
     private var sleepRequested = false
     private var autoBrightness = false
     private var screenBrightness = 1f
@@ -93,37 +92,35 @@ class RemixCore(private val activity: Activity) {
 
     fun setScreenHold(enabled: Boolean) {
         runOnUiThreadBlocking {
-            if (enabled == (screenHoldReceiver != null)) return@runOnUiThreadBlocking
+            if (enabled == screenHold) return@runOnUiThreadBlocking
 
+            screenHold = enabled
             if (enabled) {
                 sleepRequested = false
-                val receiver = object : BroadcastReceiver() {
-                    override fun onReceive(context: Context, intent: Intent) {
-                        if (!sleepRequested) wakeScreen()
-                        sleepRequested = false
-                    }
-                }
-                context.registerReceiver(receiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
-                screenHoldReceiver = receiver
                 if (!powerManager.isInteractive) wakeScreen()
-            } else {
-                context.unregisterReceiver(screenHoldReceiver)
-                screenHoldReceiver = null
             }
             applyKeepScreenOn()
         }
+    }
+
+    /** Wakes a held screen again and returns whether it did. */
+    fun handleScreenOff(): Boolean {
+        val held = screenHold && !sleepRequested
+        sleepRequested = false
+        if (held) wakeScreen()
+        return held
     }
 
     fun sleepScreen() {
         runOnUiThreadBlocking {
             val interactive = powerManager.isInteractive
             devicePolicyManager.lockNow()
-            sleepRequested = screenHoldReceiver != null && interactive
+            sleepRequested = screenHold && interactive
         }
     }
 
     private fun applyKeepScreenOn() {
-        if (keepScreenOn || screenHoldReceiver != null) {
+        if (keepScreenOn || screenHold) {
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -416,7 +413,7 @@ class RemixCore(private val activity: Activity) {
     fun getScreenStatus(): ScreenStatus {
         return ScreenStatus(
             interactive = powerManager.isInteractive,
-            keepOn = keepScreenOn || screenHoldReceiver != null,
+            keepOn = keepScreenOn || screenHold,
             autoBrightness = readAutoBrightness(),
             brightness = readScreenBrightness(),
             timeout = screenTimeout ?: readScreenTimeout(),

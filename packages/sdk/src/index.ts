@@ -88,6 +88,7 @@ export type {
   RemixEventUnsubscribe,
   RemixKeyEvent,
   RemixLifecycleEvent,
+  RemixScreenPowerEvent,
 } from "./events";
 
 export type {

@@ -6,6 +6,7 @@ const config: CapacitorConfig = {
   webDir: "dist",
   android: {
     webContentsDebuggingEnabled: true,
+    useLegacyBridge: true,
   },
   plugins: {
     SystemBars: {

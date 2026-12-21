@@ -14,6 +14,7 @@ data class RemixNativeEventRule(
     val conditions: JSONObject,
     val actions: List<RemixConfiguredAction>,
     val expiresIn: Long,
+    val waitForResume: Boolean,
 )
 
 data class RemixConfiguredAction(
@@ -76,6 +77,7 @@ object RemixNativeEventConfigLoader {
                 conditions = value.optJSONObject("when") ?: JSONObject(),
                 actions = actions,
                 expiresIn = value.optLong("expiresIn", 10_000L).coerceAtLeast(1L),
+                waitForResume = value.optBoolean("waitForResume", false),
             )
         }
 
@@ -84,6 +86,8 @@ object RemixNativeEventConfigLoader {
 
     private val SUPPORTED_EVENTS = setOf(
         "device:key",
+        "device:screen:on",
+        "device:screen:off",
         "device:status:battery",
         "device:status:network",
         "device:status:screen",

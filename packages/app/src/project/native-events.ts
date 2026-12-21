@@ -15,6 +15,7 @@ import type {
   RemixKeyboardStatus,
   RemixKeyEvent,
   RemixLifecycleEvent,
+  RemixScreenPowerEvent,
   RemixMqttContext,
   RemixMqttMessage,
   RemixMqttStatus,
@@ -61,6 +62,14 @@ export async function bindNativeProjectEvents(
       events.emit("device:key", event);
     },
   );
+  for (const type of ["device:screen:on", "device:screen:off"] as const) {
+    await registerNativeForwarder<RemixScreenPowerEvent>(
+      subscriptions,
+      type,
+      (listener) => RemixCore.addListener(type, listener),
+      (event) => events.emit(type, event),
+    );
+  }
   await registerNativeForwarder<RemixLifecycleEvent>(
     subscriptions,
     "project:lifecycle",

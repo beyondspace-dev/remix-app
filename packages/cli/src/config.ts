@@ -449,6 +449,8 @@ function validateNativeEventsConfig(value: unknown): void {
 
   const eventTypes = new Set([
     "device:key",
+    "device:screen:on",
+    "device:screen:off",
     "device:status:battery",
     "device:status:network",
     "device:status:screen",
@@ -493,6 +495,12 @@ function validateNativeEventsConfig(value: unknown): void {
       fail(
         `remix config field "${field}.expiresIn" must be a positive integer`,
       );
+    }
+    if (
+      rule.waitForResume !== undefined &&
+      typeof rule.waitForResume !== "boolean"
+    ) {
+      fail(`remix config field "${field}.waitForResume" must be a boolean`);
     }
   }
 }

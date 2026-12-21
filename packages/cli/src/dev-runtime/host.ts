@@ -109,6 +109,7 @@ class RemixDevHost implements RemixDevHostController {
     this.screen = installScreen({
       deviceState: this.deviceState,
       emitLifecycle: (event) => this.events.emit("project:lifecycle", event),
+      emitPower: (type, event) => this.events.emit(type, event),
       emitStatus: () => this.emitScreenStatus(),
     });
   }
@@ -506,6 +507,7 @@ class RemixDevHost implements RemixDevHostController {
         const { timeout } =
           action.args as RemixActionArgsMap["device.screen.setTimeout"];
         this.deviceState.screenTimeout = timeout ?? undefined;
+        this.screen.restartTimeout();
         statusContext.screen.emit();
         return;
       }
@@ -569,6 +571,7 @@ class RemixDevHost implements RemixDevHostController {
 
   private emitKey(event: RemixKeyEvent): void {
     if (!this.deviceState.screenOn) return;
+    this.screen.restartTimeout();
     this.events.emit("device:key", event);
   }
 
@@ -584,6 +587,7 @@ class RemixDevHost implements RemixDevHostController {
   }
 
   private async updateWakeLock(): Promise<void> {
+    this.screen.restartTimeout();
     if (this.deviceState.keepScreenOn || this.deviceState.screenHold) {
       await this.requestWakeLock();
     } else {

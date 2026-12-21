@@ -152,7 +152,7 @@ serializable한 status action은 nativeEvents에서 사용할 수 있습니다.
 }
 ```
 
-이 action은 WebView executor이므로 Activity가 resume될 때까지 기다립니다. `expiresIn` 전에 resume하지 않으면 폐기될 수 있습니다.
+이 action은 WebView executor입니다. 화면이 꺼져 있어도 바로 WebView에 전달되어 panel에 반영되고, 화면을 켜면 보입니다. rule에 `waitForResume: true`를 지정하면 Activity가 resume될 때까지 보류하며, `expiresIn` 전에 resume하지 않으면 폐기될 수 있습니다.
 
 `host.panel.buttons.set`은 JavaScript callback을 포함하므로 nativeEvents에서 사용할 수 없습니다. `host.panel.buttons.clear`는 callback 인자가 없어 사용할 수 있습니다.
 

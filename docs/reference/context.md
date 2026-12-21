@@ -319,9 +319,10 @@ await context.device.camera.attach(video, { id: "2" });
 | event | payload |
 | --- | --- |
 | `device:key` | captured key와 `down`/`up` action |
+| `device:screen:on`, `device:screen:off` | 화면이 켜지거나 꺼진 순간 |
 | `device:status:battery` | 배터리 잔량과 충전 상태 |
 | `device:status:network` | 연결 여부와 network type |
-| `device:status:screen` | 화면과 밝기 정책 상태 |
+| `device:status:screen` | 화면과 밝기 설정 및 상태 |
 | `device:status:keyboard` | soft keyboard 표시 여부와 높이 |
 | `project:lifecycle` | `mounted`, `paused`, `resumed`, `destroyed` |
 | `mqtt:status` | MQTT 연결 상태 변화 |

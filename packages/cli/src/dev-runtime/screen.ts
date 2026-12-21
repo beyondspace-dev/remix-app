@@ -1,11 +1,16 @@
 import type { RemixEventMap } from "@remixapp/sdk";
 
 import type { DevWindowBridge } from "./input.js";
+import { installScreenTimeout } from "./screen-timeout.js";
 import type { DeviceState } from "./types.js";
 
 export interface DevScreenOptions {
   deviceState: DeviceState;
   emitLifecycle(event: RemixEventMap["project:lifecycle"]): void;
+  emitPower(
+    type: "device:screen:on" | "device:screen:off",
+    event: RemixEventMap["device:screen:on"],
+  ): void;
   emitStatus(): void;
 }
 
@@ -15,6 +20,8 @@ export interface DevScreen {
   isActive(): boolean;
   setActive(active: boolean): void;
   setOn(on: boolean): void;
+  /** Starts the automatic screen-off time again. */
+  restartTimeout(): void;
 }
 
 const HOLD_WAKE_DELAY_MS = 300;
@@ -38,6 +45,7 @@ export function installScreen(options: DevScreenOptions): DevScreen {
   let active = hasFocus();
   let applied = deviceState.screenOn;
   let applying = false;
+  let held = false;
   let setHidden: (hidden: boolean) => void = () => undefined;
 
   const setActive = (next: boolean) => {
@@ -59,9 +67,14 @@ export function installScreen(options: DevScreenOptions): DevScreen {
   const turnOff = () => [
     () => setActive(false),
     () => setHidden(true),
+    () => {
+      held = deviceState.screenHold;
+      options.emitPower("device:screen:off", { held });
+    },
     options.emitStatus,
   ];
   const turnOn = () => [
+    () => options.emitPower("device:screen:on", { held }),
     options.emitStatus,
     () => setActive(true),
     () => setHidden(false),
@@ -84,6 +97,7 @@ export function installScreen(options: DevScreenOptions): DevScreen {
       }
     }
     applying = false;
+    timeout.restart();
 
     if (!applied && deviceState.screenHold) {
       window.setTimeout(() => {
@@ -91,6 +105,11 @@ export function installScreen(options: DevScreenOptions): DevScreen {
       }, HOLD_WAKE_DELAY_MS);
     }
   };
+
+  const timeout = installScreenTimeout({
+    deviceState,
+    turnOff: () => setOn(false),
+  });
 
   const update = () => {
     window.setTimeout(() => {
@@ -115,12 +134,14 @@ export function installScreen(options: DevScreenOptions): DevScreen {
   return {
     attach(target) {
       watchFocus(target);
+      timeout.watch(target);
       setHidden = emulateVisibility(target as Window & typeof globalThis);
       setHidden(!deviceState.screenOn);
     },
     isActive: () => active,
     setActive,
     setOn,
+    restartTimeout: timeout.restart,
   };
 }
 
