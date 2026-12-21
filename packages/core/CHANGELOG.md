@@ -1,5 +1,32 @@
 # @remixapp/core
 
+## 0.7.0
+
+### Minor Changes
+
+- 6adbbd2: Let a flow state take arguments. Annotate the second parameter of `enter` and pass them with `go(state, { args })`, which also enters the state again when the flow is already there. `preset` supplies the arguments for operators, `next()` and `initial`.
+
+  Add `entry` and `expect(state)` to flows, so any module or component can read the arguments and share the scope of the current state.
+
+  Add `is(order, state)` to flows, which compares the current state with another one in the order in which they are defined, such as `story.is(">=", "charging")`. Integer state names such as `"1"` now log a warning, because JavaScript does not keep their order.
+
+  The type parameter of `context.flow` is now the map of arguments. Remove explicit type arguments such as `context.flow<"a" | "b">()`, which no longer compile.
+
+  Raise the runtime API to 8. Projects built with this version need a Host of the same version or newer, so update the Host first.
+
+- 6a625cd: `nativeEvents` rules now send WebView actions to the WebView right away, even while the screen is off, instead of holding them until the Activity resumes. Add `waitForResume: true` to a rule to keep the old behavior.
+
+  Projects that were built before this change run with the new behavior on an updated Host, because their rules have no `waitForResume`. This needs a Host of the same version.
+
+- 6a625cd: Add the `device:screen:on` and `device:screen:off` events, for project code and for `nativeEvents` rules. They are emitted only when the screen really turns on or off, unlike `device:status:screen`, which also reports setting changes. `held` is `true` when `keepAwake()` turns the screen back on right away.
+
+  This needs a Host of the same version.
+
+### Patch Changes
+
+- 6a625cd: Play a repeating vibration again when `keepAwake()` turns the screen back on. Android stops app vibrations when the screen turns off, so a repeating pattern used to stay stopped after the power button was pressed.
+- 6a625cd: Stop the short vibration that Android WebView makes on a long press. Project vibrations through `context.device.vibration` are not affected.
+
 ## 0.6.0
 
 ### Minor Changes
