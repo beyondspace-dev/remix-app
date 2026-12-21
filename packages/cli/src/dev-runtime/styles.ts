@@ -61,6 +61,7 @@ code,
 textarea,
 [data-topic],
 [data-url],
+[data-vibration-pattern],
 [data-log] {
   font-family: Consolas, "Pretendard Variable", "Malgun Gothic", monospace;
   font-size: 13px;
@@ -412,6 +413,75 @@ summary,
   overflow: hidden;
 }
 
+.vibration {
+  display: grid;
+  gap: 8px;
+  padding: 0 16px 12px;
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.vibration-level {
+  display: grid;
+  grid-template-columns: auto minmax(0, 240px) 80px auto auto;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+[data-vibration-edit][aria-expanded="true"] {
+  background: var(--panel-2);
+  border-color: var(--rule);
+}
+
+[data-vibration-editor] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: center;
+  gap: 8px;
+}
+
+[data-vibration-editor] .field:has([data-vibration-pattern]) {
+  flex: 1 1 200px;
+  max-width: 360px;
+}
+
+[data-vibration-frame] {
+  width: 88px;
+}
+
+[data-vibration-play] {
+  min-width: 60px;
+}
+
+.meter {
+  position: relative;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--panel-2);
+}
+
+.meter [data-vibration-level] {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.meter [data-vibration-peak] {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -2px;
+  background: var(--text);
+}
+
+[data-vibration-text] {
+  font-variant-numeric: tabular-nums;
+}
+
 .remix-dev-device {
   transform-origin: 0 0;
   background: #000;
@@ -455,6 +525,10 @@ summary,
 
 .flows {
   gap: 16px;
+}
+
+.flows button[aria-pressed="true"]:disabled {
+  opacity: 1;
 }
 
 .flows strong {
@@ -633,6 +707,14 @@ dd {
   }
 
   .side :is(button, select, input:not([type="checkbox"]), .check, summary) {
+    min-height: 44px;
+  }
+
+  .vibration {
+    padding-top: 8px;
+  }
+
+  .vibration :is(button, input:not([type="checkbox"]), .check) {
     min-height: 44px;
   }
 

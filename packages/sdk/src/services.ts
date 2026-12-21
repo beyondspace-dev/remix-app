@@ -1,3 +1,5 @@
+import type { RemixSource } from "./project-types.js";
+
 export type RemixData =
   null | string | number | boolean | RemixData[] | { [key: string]: RemixData };
 export type RemixFields = Record<string, RemixData>;
@@ -46,6 +48,28 @@ export interface RemixProjectServices {
     device: RemixStorage;
   };
   audio: RemixAudio;
+  images: RemixImages;
+}
+
+/**
+ * Prepares images so they appear in the first frame that shows them.
+ *
+ * `<img>` and CSS that use the same file then show it without a blank frame.
+ * Preloaded images are kept until `unload()` or until the project stops.
+ */
+export interface RemixImages {
+  /**
+   * Loads and decodes images. Resolves when all of them are ready and rejects
+   * when one cannot be loaded. Images that are already kept are not loaded again.
+   */
+  preload<Source extends string>(
+    sources: RemixSource<Source> | readonly RemixSource<Source>[],
+  ): Promise<void>;
+
+  /** Releases preloaded images, or all of them when `sources` is omitted. */
+  unload<Source extends string>(
+    sources?: RemixSource<Source> | readonly RemixSource<Source>[],
+  ): void;
 }
 
 /**
@@ -114,7 +138,7 @@ export interface RemixSound {
 }
 
 /**
- * Plays files under the project `resources` directory.
+ * Plays files under the project `resources` directory and imported files.
  */
 export interface RemixAudio {
   /**
@@ -124,26 +148,34 @@ export interface RemixAudio {
    * stereo, so leave long files out. Files that are already preloaded resolve at
    * once and take the options of the latest call.
    */
-  preload(
-    paths: string | string[],
+  preload<Source extends string>(
+    sources: RemixSource<Source> | readonly RemixSource<Source>[],
     options?: RemixPreloadOptions,
   ): Promise<void>;
 
   /**
-   * Releases preloaded files, or all of them when `paths` is omitted. Sounds
+   * Releases preloaded files, or all of them when `sources` is omitted. Sounds
    * that are playing continue to the end.
    */
-  unload(paths?: string | string[]): void;
+  unload<Source extends string>(
+    sources?: RemixSource<Source> | readonly RemixSource<Source>[],
+  ): void;
 
   /**
    * Plays a preloaded file from memory and any other file while reading it.
    *
    * Resolves when playback starts. Use `ended` to wait for its end.
    */
-  play(path: string, options?: RemixPlayOptions): Promise<RemixSound>;
+  play<Source extends string>(
+    source: RemixSource<Source>,
+    options?: RemixPlayOptions,
+  ): Promise<RemixSound>;
 
-  /** Stops every sound playing from the path. */
-  stop(path: string, fadeOut?: number): void;
+  /** Stops every sound playing from the file. */
+  stop<Source extends string>(
+    source: RemixSource<Source>,
+    fadeOut?: number,
+  ): void;
 
   stopAll(fadeOut?: number): void;
 }

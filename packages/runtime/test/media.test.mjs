@@ -86,6 +86,7 @@ Object.assign(globalThis, {
 const { clearAudioCache, createAudio, releaseMountAudio } = await import(
   "../src/audio.ts"
 );
+const { createSourceUrl } = await import("../src/source.ts");
 const { createScreenHold } = await import("../src/screen-hold.ts");
 
 function setup() {
@@ -342,4 +343,24 @@ test("a browser that blocks autoplay rejects instead of hanging", async () => {
   (await audio.play("a.wav")).stop();
   assert.equal(nodes.length, 1);
   engine.state = "running";
+});
+
+test("audio takes a resource path or the URL of an imported file", async () => {
+  setup();
+  const url = createSourceUrl((path) => new URL(path, "http://host/resources/").href);
+  const audio = createAudio(new AbortController().signal, url);
+  await audio.play("a.wav");
+  const imported = await audio.play("/src/b.wav?no-inline");
+  const inlined = await audio.play("data:audio/wav;base64,AA==");
+  assert.deepEqual(
+    elements.map(({ src }) => src),
+    [
+      "http://host/resources/a.wav",
+      "http://host/src/b.wav?no-inline",
+      "data:audio/wav;base64,AA==",
+    ],
+  );
+  audio.stop("http://host/src/b.wav?no-inline");
+  assert.equal(await imported.ended, "stopped");
+  assert.equal(await isPending(inlined.ended), true);
 });

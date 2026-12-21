@@ -8,7 +8,7 @@
     "build": "remix-cli build",
     "build:unpack": "remix-cli build --unpack",
     "deploy": "remix-cli deploy",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "remix-cli types && tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@remixapp/cli": "workspace:*",

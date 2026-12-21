@@ -1,5 +1,44 @@
 # @remixapp/app
 
+## 0.7.0
+
+### Minor Changes
+
+- 6adbbd2: Let a flow state take arguments. Annotate the second parameter of `enter` and pass them with `go(state, { args })`, which also enters the state again when the flow is already there. `preset` supplies the arguments for operators, `next()` and `initial`.
+
+  Add `entry` and `expect(state)` to flows, so any module or component can read the arguments and share the scope of the current state.
+
+  Add `is(order, state)` to flows, which compares the current state with another one in the order in which they are defined, such as `story.is(">=", "charging")`. Integer state names such as `"1"` now log a warning, because JavaScript does not keep their order.
+
+  The type parameter of `context.flow` is now the map of arguments. Remove explicit type arguments such as `context.flow<"a" | "b">()`, which no longer compile.
+
+  Raise the runtime API to 8. Projects built with this version need a Host of the same version or newer, so update the Host first.
+
+- f5382a0: Add `context.images.preload()` and `unload()`. Preloaded images appear in the first frame that shows them, in `<img>` and in CSS backgrounds that use the same URL. They are kept until `unload()` or until the project stops.
+
+  `context.images` and `context.audio` both take a path under `resources/` or the URL of an imported file.
+
+  This needs a Host of the same version.
+
+- 6a625cd: Add the `device:screen:on` and `device:screen:off` events, for project code and for `nativeEvents` rules. They are emitted only when the screen really turns on or off, unlike `device:status:screen`, which also reports setting changes. `held` is `true` when `keepAwake()` turns the screen back on right away.
+
+  This needs a Host of the same version.
+
+### Patch Changes
+
+- 6a625cd: Keep delivering Host events and native call results to the WebView while the screen is off. After about five minutes with the screen off, Android WebView stopped delivering them until the screen turned on again, so project code could not react to an MQTT message without waking the screen first. The Host now uses Capacitor's `useLegacyBridge` channel, which keeps working.
+- Updated dependencies [6adbbd2]
+- Updated dependencies [f5382a0]
+- Updated dependencies [6a625cd]
+- Updated dependencies [4a8cb31]
+- Updated dependencies [6a625cd]
+- Updated dependencies [9ea40b7]
+- Updated dependencies [6a625cd]
+- Updated dependencies [6a625cd]
+  - @remixapp/core@0.7.0
+  - @remixapp/runtime@0.7.0
+  - @remixapp/sdk@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes

@@ -265,6 +265,10 @@ export interface RemixCorePlugin {
     listener: (event: RemixCoreLifecycleEvent) => void,
   ): Promise<PluginListenerHandle>;
   addListener(
+    eventName: "device:screen:on" | "device:screen:off",
+    listener: (event: { held: boolean }) => void,
+  ): Promise<PluginListenerHandle>;
+  addListener(
     eventName: "device:status:battery",
     listener: (event: RemixBatteryStatus) => void,
   ): Promise<PluginListenerHandle>;

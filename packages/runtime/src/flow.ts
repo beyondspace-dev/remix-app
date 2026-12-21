@@ -2,7 +2,9 @@ import { REMIX_CREATE_SCOPE } from "@remixapp/sdk";
 import type {
   RemixAppContext,
   RemixFlow,
+  RemixFlowEntry,
   RemixFlowOptions,
+  RemixFlowOrder,
   RemixFlowScope,
   RemixFlowState,
   RemixHostAppContext,
@@ -10,6 +12,8 @@ import type {
   RemixVibrationContext,
 } from "@remixapp/sdk";
 import { createAudio } from "./audio.js";
+import { scopeImages } from "./images.js";
+import { createSourceUrl } from "./source.js";
 import {
   createBrightnessControl,
   type BrightnessControl,
@@ -19,13 +23,27 @@ import { guardProjectContext } from "./guard.js";
 import { SubscriptionScope } from "./subscriptions.js";
 
 const NAME_PATTERN = /^[a-zA-Z0-9._-]{1,64}$/;
+const INTEGER_PATTERN = /^(0|[1-9]\d*)$/;
 const MOVE_COMMAND = "remix.flow.go";
+const ORDERS: Record<RemixFlowOrder, (offset: number) => boolean> = {
+  "<": (offset) => offset < 0,
+  "<=": (offset) => offset <= 0,
+  ">": (offset) => offset > 0,
+  ">=": (offset) => offset >= 0,
+};
 
 export interface FlowView {
   name: string;
   label: string;
   current: string;
-  states: { id: string; label: string }[];
+  states: FlowStateView[];
+}
+
+export interface FlowStateView {
+  id: string;
+  label: string;
+  /** Set when operators cannot enter the state because it needs arguments. */
+  disabled?: boolean;
 }
 
 export interface FlowOperator {
@@ -84,7 +102,7 @@ function createScopeContext(
   vibration: OwnedVibration,
   reason: string,
 ): RemixFlowScope {
-  const { device, events, manager, resources, session } = context;
+  const { device, events, images, manager, resources, session } = context;
   const { signal } = scope.lifecycle;
   scope.add(() => brightness.release(scope));
 
@@ -92,7 +110,8 @@ function createScopeContext(
     {
       ...context,
       lifecycle: scope.lifecycle,
-      audio: createAudio(signal, resources.url),
+      audio: createAudio(signal, createSourceUrl(resources.url)),
+      images: scopeImages(signal, images),
       events: {
         on: (type, listener) =>
           scope.add(
@@ -154,6 +173,16 @@ function createReplaceableCommands(source: ManagerCommands): ManagerCommands {
   };
 }
 
+interface ActiveEntry {
+  owner: SubscriptionScope;
+  value: RemixFlowEntry;
+}
+
+/** Whether a state can only be entered with arguments given by the caller. */
+function needsArgs(state: RemixFlowState | undefined): boolean {
+  return state?.preset === undefined && (state?.enter?.length ?? 0) > 1;
+}
+
 function createFlow(
   name: string,
   states: Record<string, RemixFlowState>,
@@ -163,7 +192,7 @@ function createFlow(
 ): FlowEntry {
   const ids = Object.keys(states);
   const listeners = new Set<{ notify(state: string): void }>();
-  let scope: SubscriptionScope | undefined;
+  let started = false;
   let closed = false;
 
   const has = (state: string): state is string => ids.includes(state);
@@ -176,20 +205,45 @@ function createFlow(
   const initial = options.initial ?? ids[0];
   if (initial === undefined) throw new Error(`Flow "${name}" has no states`);
   assertState(initial);
-  let current = initial;
+  const integers = ids.filter((id) => INTEGER_PATTERN.test(id));
+  if (integers.length > 0 && ids.length > 1) {
+    console.warn(
+      `Flow "${name}" has integer state names (${integers.join(", ")}), which JavaScript puts first in ascending order. Rename them to keep the defined order.`,
+    );
+  }
+
+  function createEntry(
+    state: string,
+    args = states[state]?.preset,
+  ): ActiveEntry {
+    if (args === undefined && needsArgs(states[state])) {
+      throw new Error(`Flow "${name}" needs args to enter "${state}"`);
+    }
+    const owner = new SubscriptionScope();
+    return {
+      owner,
+      value: Object.freeze({ state, args, scope: createContext(owner) }),
+    };
+  }
+
+  let active = createEntry(initial);
 
   function leave(): void {
-    void scope?.clear().catch((error: unknown) => {
-      console.error(`Flow "${name}" failed to clean up "${current}"`, error);
+    const { owner, value } = active;
+    void owner.clear().catch((error: unknown) => {
+      console.error(
+        `Flow "${name}" failed to clean up "${value.state}"`,
+        error,
+      );
     });
   }
 
-  async function enter(entered: SubscriptionScope): Promise<void> {
-    const state = current;
+  async function enter({ owner, value }: ActiveEntry): Promise<void> {
+    const { state, args, scope } = value;
     try {
-      await states[state]?.enter?.(createContext(entered));
+      await states[state]?.enter?.(scope, args);
     } catch (error) {
-      if (entered.lifecycle.signal.aborted) return;
+      if (owner.lifecycle.signal.aborted) return;
       console.error(`Flow "${name}" failed to enter "${state}"`, error);
     }
   }
@@ -199,7 +253,7 @@ function createFlow(
       if (entered.lifecycle.signal.aborted) return;
       if (!listeners.has(listener)) continue;
       try {
-        listener.notify(current);
+        listener.notify(active.value.state);
       } catch (error) {
         console.error(`Flow "${name}" listener failed`, error);
       }
@@ -210,31 +264,52 @@ function createFlow(
     name,
     states: Object.freeze([...ids]),
     get current() {
-      return current;
+      return active.value.state;
+    },
+    get entry() {
+      return active.value;
+    },
+    expect(state) {
+      assertState(state);
+      const { value } = active;
+      if (value.state !== state) {
+        throw new Error(
+          `Flow "${name}" is in state "${value.state}", not "${state}"`,
+        );
+      }
+      return value as RemixFlowEntry<typeof state>;
+    },
+    is(order, state) {
+      assertState(state);
+      const compare = ORDERS[order];
+      if (!compare) throw new Error(`Invalid flow comparison: ${order}`);
+      return compare(ids.indexOf(flow.current) - ids.indexOf(state));
     },
     has,
-    go(state, { from } = {}) {
+    go(state, options = {}) {
       assertState(state);
-      if (closed || state === current) return false;
+      const { from, args } = options;
+      const { current } = flow;
+      if (closed || (state === current && args === undefined)) return false;
       if (from !== undefined && ![from].flat().includes(current)) return false;
 
+      const entered = createEntry(state, args);
       leave();
-      current = state;
-      const entered = new SubscriptionScope();
-      scope = entered;
+      active = entered;
+      started = true;
       onChange();
-      notify(entered);
-      if (!entered.lifecycle.signal.aborted) void enter(entered);
+      notify(entered.owner);
+      if (!entered.owner.lifecycle.signal.aborted) void enter(entered);
       return true;
     },
     next(options) {
-      const state = ids[ids.indexOf(current) + 1];
+      const state = ids[ids.indexOf(flow.current) + 1];
       return state === undefined ? false : flow.go(state, options);
     },
     subscribe(listener) {
       const entry = { notify: listener };
       if (!closed) listeners.add(entry);
-      listener(current);
+      listener(flow.current);
       return () => {
         listeners.delete(entry);
       };
@@ -245,15 +320,19 @@ function createFlow(
     flow,
     operator: options.operator ?? true,
     start() {
-      if (closed || scope) return;
-      scope = new SubscriptionScope();
-      void enter(scope);
+      if (closed || started) return;
+      started = true;
+      void enter(active);
     },
     view: () => ({
       name,
       label: options.label ?? name,
-      current,
-      states: ids.map((id) => ({ id, label: states[id]?.label ?? id })),
+      current: flow.current,
+      states: ids.map((id) => ({
+        id,
+        label: states[id]?.label ?? id,
+        ...(needsArgs(states[id]) && { disabled: true }),
+      })),
     }),
     close() {
       closed = true;

@@ -49,6 +49,7 @@ export default defineConfig({
 | `mqtt`         | `object`                 | 아니요 | native runtime이 소유할 고정 MQTT 연결과 구독입니다.                                                     |
 | `nativeEvents` | `object`                 | 아니요 | Activity 상태에 따라 평가할 event-action 규칙입니다.                                                     |
 | `constants`    | `Record<string, object>` | 아니요 | Host가 기기별로 저장하는 문자열 설정의 정의입니다.                                                       |
+| `types`        | `boolean \| object`      | 아니요 | 프로젝트 코드에서 constants와 resources 경로를 타입으로 검사할지 정합니다.                                |
 | `vite`         | Vite config              | 아니요 | 프로젝트별 Vite 설정입니다.                                                                              |
 
 `entry`와 `styles`는 절대 경로가 아닌 프로젝트 상대 경로여야 합니다. `styles`에 명시한 파일이 없으면 빌드가 실패합니다.
@@ -158,6 +159,25 @@ constants: {
 
 `screen`, `input`, `mqtt`, `nativeEvents` 내부 문자열에서는 `{{Constants.deviceId}}` 형식으로 최종 값을 참조할 수 있습니다. 프로젝트 코드에서는 `context.constants.deviceId`로 읽습니다. 전체 ID 규칙, 치환 범위, 저장 수명과 dev 환경 제한은 [Constants 레퍼런스](constants.md)를 참고하세요.
 
+## types
+
+CLI는 constants와 `resources/`의 파일 목록을 `.remix/types.d.ts`에 타입으로 적습니다. 이 파일을 `tsconfig.json`의 `include`에 넣으면 편집기에서 바로 자동 완성되고 잘못된 이름이 오류로 표시됩니다.
+
+```ts
+types: {
+  constants: true,
+  resources: false,
+}
+```
+
+| 값 | 설명 |
+| --- | --- |
+| `true` | 둘 다 검사합니다. 기본값입니다. |
+| `false` | 둘 다 검사하지 않습니다. |
+| `{ constants, resources }` | 각각 정합니다. 생략한 항목은 검사합니다. |
+
+이 값을 바꾼 뒤에는 개발 서버를 다시 시작하거나 `remix-cli types`를 실행합니다. 타입에만 영향을 주며 빌드 결과는 같습니다.
+
 ## mqtt
 
 MQTT 연결과 topic 구독은 source config에 고정해서 선언합니다.
@@ -225,7 +245,7 @@ nativeEvents: {
 }
 ```
 
-`activityState`는 `inactive`, `resumed`, `always` 중 하나이며 생략하면 `always`입니다. `when`의 key는 event payload의 dot path입니다. 값 직접 비교 외에 `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `contains`, `exists` matcher를 사용할 수 있습니다. `actions`는 비어 있을 수 없으며 `expiresIn`을 지정하면 1 이상의 정수 ms여야 합니다.
+`activityState`는 `inactive`, `resumed`, `always` 중 하나이며 생략하면 `always`입니다. `when`의 key는 event payload의 dot path입니다. 값 직접 비교 외에 `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `contains`, `exists` matcher를 사용할 수 있습니다. `actions`는 비어 있을 수 없으며 `expiresIn`을 지정하면 1 이상의 정수 ms여야 합니다. WebView action은 화면이 꺼져 있어도 바로 전달하며, `waitForResume: true`를 지정하면 Activity가 resume될 때까지 보류합니다.
 
 `host.panel.buttons.set`처럼 callback을 포함하는 context 전용 기능은 `nativeEvents` action으로 사용할 수 없습니다.
 

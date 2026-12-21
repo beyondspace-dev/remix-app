@@ -7,7 +7,6 @@ import type {
   RemixFlowScope,
   RemixHostPanelContext,
   RemixKeyEvent,
-  RemixVibrationEffect,
 } from "@remixapp/sdk";
 import { normalizeRemixActionCall } from "@remixapp/sdk";
 import {
@@ -48,6 +47,8 @@ import type {
   RemixDevHostController,
   RemixDevHostOptions,
 } from "./types.js";
+import { installVibration, type DevVibration } from "./vibration.js";
+import { installVibrationEditor } from "./vibration-editor.js";
 
 export function startRemixDevHost(
   options: RemixDevHostOptions,
@@ -76,12 +77,14 @@ class RemixDevHost implements RemixDevHostController {
   private projectSubscriptions = new SubscriptionScope();
   private projectUnmount: RemixAppUnmount | undefined;
   private wakeLock: WakeLockSentinel | undefined;
-  private vibrationRepeatTimer: number | undefined;
+  private readonly vibration: DevVibration;
 
   constructor(private readonly options: RemixDevHostOptions) {
     this.root = createDevHost(options.manifest.name);
     this.view = installDeviceView();
     this.log = installDevLog();
+    this.vibration = installVibration();
+    installVibrationEditor(this.vibration);
     this.dev = resolveDevManifest(
       options.manifest,
       document.querySelector("[data-dev-constants]")!,
@@ -106,6 +109,7 @@ class RemixDevHost implements RemixDevHostController {
     this.screen = installScreen({
       deviceState: this.deviceState,
       emitLifecycle: (event) => this.events.emit("project:lifecycle", event),
+      emitPower: (type, event) => this.events.emit(type, event),
       emitStatus: () => this.emitScreenStatus(),
     });
   }
@@ -247,7 +251,7 @@ class RemixDevHost implements RemixDevHostController {
   }
 
   private async stopProject(): Promise<void> {
-    this.stopVibration();
+    this.vibration.stop();
     if (!this.mounted) {
       return;
     }
@@ -339,6 +343,7 @@ class RemixDevHost implements RemixDevHostController {
         this.options.manifest.projectId ?? this.options.manifest.name,
         subscriptions.lifecycle,
         (path) => new URL("resources/" + path, window.location.href).href,
+        () => this.frame?.document ?? document,
       ).services,
       lifecycle: subscriptions.lifecycle,
       project: {
@@ -502,6 +507,7 @@ class RemixDevHost implements RemixDevHostController {
         const { timeout } =
           action.args as RemixActionArgsMap["device.screen.setTimeout"];
         this.deviceState.screenTimeout = timeout ?? undefined;
+        this.screen.restartTimeout();
         statusContext.screen.emit();
         return;
       }
@@ -521,12 +527,12 @@ class RemixDevHost implements RemixDevHostController {
       case "mqtt.publish":
         return;
       case "device.vibration.play":
-        this.playVibration(
+        this.vibration.play(
           action.args as RemixActionArgsMap["device.vibration.play"],
         );
         return;
       case "device.vibration.stop":
-        this.stopVibration();
+        this.vibration.stop();
         return;
       case "project.reset":
         if (!this.mounted) {
@@ -565,6 +571,7 @@ class RemixDevHost implements RemixDevHostController {
 
   private emitKey(event: RemixKeyEvent): void {
     if (!this.deviceState.screenOn) return;
+    this.screen.restartTimeout();
     this.events.emit("device:key", event);
   }
 
@@ -580,6 +587,7 @@ class RemixDevHost implements RemixDevHostController {
   }
 
   private async updateWakeLock(): Promise<void> {
+    this.screen.restartTimeout();
     if (this.deviceState.keepScreenOn || this.deviceState.screenHold) {
       await this.requestWakeLock();
     } else {
@@ -609,69 +617,6 @@ class RemixDevHost implements RemixDevHostController {
       this.wakeLock = undefined;
     }
   }
-
-  private playVibration(effect: RemixVibrationEffect): void {
-    this.stopVibration();
-    const pattern = browserVibrationPattern(effect);
-    navigator.vibrate?.(pattern);
-
-    if (effect.kind !== "pattern" || !effect.repeat) {
-      return;
-    }
-
-    const duration = effect.segments.reduce(
-      (total, segment) => total + segment.duration,
-      0,
-    );
-    const replay = () => {
-      navigator.vibrate?.(pattern);
-      this.vibrationRepeatTimer = window.setTimeout(replay, duration);
-    };
-    this.vibrationRepeatTimer = window.setTimeout(replay, duration);
-  }
-
-  private stopVibration(): void {
-    if (this.vibrationRepeatTimer !== undefined) {
-      window.clearTimeout(this.vibrationRepeatTimer);
-      this.vibrationRepeatTimer = undefined;
-    }
-    navigator.vibrate?.(0);
-  }
-}
-
-function browserVibrationPattern(
-  effect: RemixVibrationEffect,
-): number | number[] {
-  if (effect.kind === "oneShot") {
-    return effect.duration;
-  }
-  if (effect.kind === "preset") {
-    switch (effect.preset) {
-      case "tick":
-        return 20;
-      case "click":
-        return 35;
-      case "heavyClick":
-        return 60;
-      case "doubleClick":
-        return [35, 60, 35];
-    }
-  }
-
-  const states: Array<{ on: boolean; duration: number }> = [];
-  for (const segment of effect.segments) {
-    const on = (segment.intensity ?? 1) > 0;
-    const previous = states.at(-1);
-    if (previous?.on === on) {
-      previous.duration += segment.duration;
-    } else {
-      states.push({ on, duration: segment.duration });
-    }
-  }
-
-  const pattern = states.map((state) => state.duration);
-  if (!states[0].on) pattern.unshift(0);
-  return pattern;
 }
 
 function encodeBase64(value: Uint8Array): string {

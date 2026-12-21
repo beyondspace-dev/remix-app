@@ -186,6 +186,8 @@ export function installSimulator(
     else if (type === "project:lifecycle" && payload.state === "resumed")
       screen.setActive(true);
     else if (type === "device:status:screen") screen.setOn(payload.interactive);
+    else if (type === "device:screen:on") screen.setOn(true);
+    else if (type === "device:screen:off") screen.setOn(false);
     else events.emit(type, payload);
   }
   el("record").onclick = () => {
@@ -301,6 +303,8 @@ export function installSimulator(
     "device:status:network",
     "device:status:screen",
     "device:status:keyboard",
+    "device:screen:on",
+    "device:screen:off",
     "device:key",
     "project:lifecycle",
     "mqtt:message",
@@ -330,6 +334,7 @@ export function installSimulator(
         const run = async () => {
           for (const action of rule.actions) {
             while (
+              rule.waitForResume &&
               action.executor === "webview" &&
               !screen.isActive() &&
               Date.now() < until &&

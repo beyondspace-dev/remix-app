@@ -150,6 +150,7 @@ export class RemixProjectRuntime {
         configuration.projectId,
         subscriptions.lifecycle,
         (path) => new URL(path, new URL("resources/", normalizedBaseUrl)).href,
+        () => frame?.document ?? document,
         (data) =>
           void RemixCore.managementUpdate({ ...data, runtimeId }).catch(
             console.error,

@@ -1,6 +1,6 @@
 import { defineConfig } from "tsup";
 
-export default defineConfig([
+export default defineConfig(({ watch }) => [
   {
     entry: {
       cli: "src/cli.ts",
@@ -10,7 +10,7 @@ export default defineConfig([
     platform: "node",
     dts: true,
     sourcemap: true,
-    clean: true,
+    clean: !watch,
     splitting: false,
     noExternal: ["@remixapp/manager", "@remixapp/runtime"],
     external: ["@remixapp/sdk", "archiver", "vite", "mqtt"],

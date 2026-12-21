@@ -16,9 +16,10 @@ npm run deploy
 | ------------------ | ----------------------------------------------------- |
 | `remix-cli dev`    | 브라우저 개발 Host와 Vite 개발 서버를 실행합니다.     |
 | `remix-cli build`  | source config를 검증하고 `.remixprj`를 만듭니다.      |
+| `remix-cli types`  | 프로젝트의 constants와 resources 타입을 만듭니다.     |
 | `remix-cli deploy` | 프로젝트를 빌드하고 연결된 Android Host에 설치합니다. |
 
-`--cwd <path>`는 dev, build, deploy에서 프로젝트 루트를 지정합니다. 생략하면 현재 작업 디렉터리를 사용합니다.
+`--cwd <path>`는 dev, build, types, deploy에서 프로젝트 루트를 지정합니다. 생략하면 현재 작업 디렉터리를 사용합니다.
 
 ## 프로젝트 생성
 
@@ -67,11 +68,13 @@ remix-cli dev --host 0.0.0.0 --port 5173 --open
 
 | 동작 | 순서                                                                                                                                                                          |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 끔   | `project:lifecycle`의 `paused` → `visibilitychange`(`document.hidden`이 `true`) → `device:status:screen`의 `interactive: false`                                                |
-| 켬   | `device:status:screen`의 `interactive: true` → `project:lifecycle`의 `resumed` → `visibilitychange`(`document.hidden`이 `false`) → `device:status:screen`의 `interactive: true` |
+| 끔   | `project:lifecycle`의 `paused` → `visibilitychange`(`document.hidden`이 `true`) → `device:screen:off` → `device:status:screen`의 `interactive: false`                                                |
+| 켬   | `device:screen:on` → `device:status:screen`의 `interactive: true` → `project:lifecycle`의 `resumed` → `visibilitychange`(`document.hidden`이 `false`) → `device:status:screen`의 `interactive: true` |
 
 - 꺼져 있는 동안 미리보기는 어둡게 보이고 터치와 기기 버튼을 받지 않습니다. `requestAnimationFrame`은 멈추고 `context.device.camera`는 카메라를 놓습니다.
 - 프로젝트나 규칙이 `device.screen.wake`를 실행하면 **켬**으로 바뀝니다. `keepAwake()`로 유지하는 동안 **끔**을 누르면 잠시 후 다시 켜집니다.
+- **자동 화면 꺼짐**을 켜면 `screen.timeout`이나 `setTimeout()`으로 정한 시간 동안 터치와 키 입력이 없을 때 화면을 끕니다. `keepOn`이나 `keepAwake()`로 유지하는 동안에는 끄지 않습니다. 기본은 꺼져 있고, 켠 상태는 브라우저에 저장됩니다.
+- 실제 기기에서는 제조사와 정책에 따라 더 늦게 꺼질 수 있습니다.
 - 타이머, CSS 애니메이션과 영상은 실제 기기와 달리 느려지거나 멈추지 않습니다.
 
 개발 Host는 실제 Android 기기와 완전히 같지 않습니다. UI와 context 호출 흐름은 브라우저에서 빠르게 확인하고, kiosk, hardware key, 실제 밝기·볼륨·진동과 native lifecycle은 Android Host에서 검증하세요.
@@ -106,6 +109,14 @@ remix-cli build --unpack
 ```
 
 manifest, CSS 병합, asset 또는 resources 복사 문제를 확인할 때 사용합니다.
+
+## types
+
+```text
+remix-cli types [--cwd <path>]
+```
+
+[constants와 resources 경로를 검사하는 타입](configuration.md#types)을 `.remix/types.d.ts`에 만듭니다. `dev`와 `build`도 이 파일을 만들므로, 프로젝트를 새로 받은 직후나 CI처럼 타입 검사만 실행할 때 사용합니다. 새로 만든 프로젝트의 `typecheck` script에는 이미 들어 있습니다.
 
 ## deploy
 

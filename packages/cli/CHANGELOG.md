@@ -1,5 +1,54 @@
 # @remixapp/cli
 
+## 0.7.0
+
+### Minor Changes
+
+- 6a625cd: Add an automatic screen-off option to the development server. When it is on, the simulated screen turns off after the time set by `screen.timeout` or `context.device.screen.setTimeout()` without touches or key presses. `keepOn` and `keepAwake()` keep the screen on.
+- 6adbbd2: Let a flow state take arguments. Annotate the second parameter of `enter` and pass them with `go(state, { args })`, which also enters the state again when the flow is already there. `preset` supplies the arguments for operators, `next()` and `initial`.
+
+  Add `entry` and `expect(state)` to flows, so any module or component can read the arguments and share the scope of the current state.
+
+  Add `is(order, state)` to flows, which compares the current state with another one in the order in which they are defined, such as `story.is(">=", "charging")`. Integer state names such as `"1"` now log a warning, because JavaScript does not keep their order.
+
+  The type parameter of `context.flow` is now the map of arguments. Remove explicit type arguments such as `context.flow<"a" | "b">()`, which no longer compile.
+
+  Raise the runtime API to 8. Projects built with this version need a Host of the same version or newer, so update the Host first.
+
+- f5382a0: Add `context.images.preload()` and `unload()`. Preloaded images appear in the first frame that shows them, in `<img>` and in CSS backgrounds that use the same URL. They are kept until `unload()` or until the project stops.
+
+  `context.images` and `context.audio` both take a path under `resources/` or the URL of an imported file.
+
+  This needs a Host of the same version.
+
+- 6a625cd: `nativeEvents` rules now send WebView actions to the WebView right away, even while the screen is off, instead of holding them until the Activity resumes. Add `waitForResume: true` to a rule to keep the old behavior.
+
+  Projects that were built before this change run with the new behavior on an updated Host, because their rules have no `waitForResume`. This needs a Host of the same version.
+
+- 4a8cb31: Check and complete constant names and `resources/` paths in the editor. `remix-cli dev`, `build` and the new `types` command write the types to `.remix/types.d.ts`. New projects use them already. In an existing project, add `.remix/types.d.ts` to `include` in `tsconfig.json`, and run `remix-cli types` before type checks in CI. Set `types` in `remix.config.ts` to `false`, or to an object with `constants` or `resources`, to turn them off.
+
+  Let CSS refer to files under `resources/` with a relative path or `$resources/`. Built CSS uses the packaged file without inlining or copying it, and a missing file fails the build.
+
+  Stop injecting component CSS from JavaScript in new Svelte projects, so `<style>` can refer to `resources/` too. To do the same in an existing project, remove `compilerOptions: { css: "injected" }` from `remix.config.ts`.
+
+- 6a625cd: Add the `device:screen:on` and `device:screen:off` events, for project code and for `nativeEvents` rules. They are emitted only when the screen really turns on or off, unlike `device:status:screen`, which also reports setting changes. `held` is `true` when `keepAwake()` turns the screen back on right away.
+
+  This needs a Host of the same version.
+
+- 9ea40b7: Add `vibrationPattern()`, which builds a vibration pattern from text such as `"fff_ fff__ 999"`. Every character is one frame, `1` to `f` set the intensity, and `0` or `_` pause. A frame lasts 50 ms by default. Pass a number to change that, `true` to repeat the pattern, or an object with `repeat` and either `frameMs` or the `duration` of the whole pattern.
+
+  Show the requested vibration intensity below the preview of the development server. Turn on the sound option there to hear the vibrations of the project, or open the editor to try a pattern by ear and copy its code.
+
+### Patch Changes
+
+- Updated dependencies [6adbbd2]
+- Updated dependencies [f5382a0]
+- Updated dependencies [6a625cd]
+- Updated dependencies [4a8cb31]
+- Updated dependencies [6a625cd]
+- Updated dependencies [9ea40b7]
+  - @remixapp/sdk@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes

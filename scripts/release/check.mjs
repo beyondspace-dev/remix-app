@@ -48,6 +48,8 @@ const steps = [
     "@remixapp/sdk",
     "--filter",
     "@remixapp/core",
+    "--filter",
+    "@remixapp/cli",
     "build",
   ]),
 

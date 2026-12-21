@@ -50,7 +50,8 @@ export function guardProjectContext<Context extends RemixFlowScope>(
     };
   }
 
-  const { audio: sounds, device, events, host, mqtt, project } = context;
+  const { audio: sounds, device, events, host, images, mqtt, project } =
+    context;
   const { screen, status, keyboard, input, audio, vibration, camera } = device;
   const { buttons, status: panelStatus } = host.panel;
 
@@ -63,6 +64,10 @@ export function guardProjectContext<Context extends RemixFlowScope>(
       unload: sounds.unload,
       stop: sounds.stop,
       stopAll: sounds.stopAll,
+    },
+    images: {
+      preload: call("images.preload", images.preload),
+      unload: images.unload,
     },
     device: {
       screen: {

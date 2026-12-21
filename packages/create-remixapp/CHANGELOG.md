@@ -1,5 +1,19 @@
 # @remixapp/create
 
+## 0.7.0
+
+### Minor Changes
+
+- 4a8cb31: Check and complete constant names and `resources/` paths in the editor. `remix-cli dev`, `build` and the new `types` command write the types to `.remix/types.d.ts`. New projects use them already. In an existing project, add `.remix/types.d.ts` to `include` in `tsconfig.json`, and run `remix-cli types` before type checks in CI. Set `types` in `remix.config.ts` to `false`, or to an object with `constants` or `resources`, to turn them off.
+
+  Let CSS refer to files under `resources/` with a relative path or `$resources/`. Built CSS uses the packaged file without inlining or copying it, and a missing file fails the build.
+
+  Stop injecting component CSS from JavaScript in new Svelte projects, so `<style>` can refer to `resources/` too. To do the same in an existing project, remove `compilerOptions: { css: "injected" }` from `remix.config.ts`.
+
+### Patch Changes
+
+- a771441: Suggest `context` as an auto-import in new projects from every template, and `reactive` and `componentScope` in new Svelte projects, before any file imports them. To get the same in an existing project, add `@remixapp/sdk/context` and, for Svelte, `@remixapp/sdk/svelte` to `types` in `tsconfig.json`.
+
 ## 0.6.0
 
 ## 0.5.0

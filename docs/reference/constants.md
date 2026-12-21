@@ -129,11 +129,18 @@ export const mount: RemixAppMount = (_container, context) => {
 };
 ```
 
-타입은 다음과 같습니다.
+`tsconfig.json`의 `include`에 `.remix/types.d.ts`가 있으면 선언한 ID만 쓸 수 있고 편집기에서 자동 완성됩니다. `remix.config.ts`를 고치면 바로 반영됩니다.
 
-```ts
-Readonly<Record<string, string>>;
-```
+| 정의 | 타입 |
+| --- | --- |
+| `required: true` 또는 `default` 있음 | `string` |
+| 둘 다 없음 | `string \| undefined` |
+| `type: "boolean"` | `"true" \| "false" \| ""` |
+| `type: "select"` | `options`의 값 중 하나 또는 `""` |
+
+`allowEmpty: false`이면 `""`가 빠집니다. `type: "number"`도 값은 문자열이므로 `string`입니다.
+
+이 파일을 넣지 않았거나 [`types`](configuration.md#types)로 껐다면 `Readonly<Record<string, string>>`입니다. 설정을 `defineConfig()` 없이 작성하면 `select`와 `required`를 구분하지 못할 수 있습니다.
 
 기기 override 또는 default가 있는 Constant만 객체에 포함됩니다. 값이 없는 optional Constant는 property 자체가 생략됩니다. 객체는 읽기 전용이며 프로젝트 코드에서 값을 저장하거나 변경할 수 없습니다. 값 변경은 Host admin UI에서 수행합니다.
 

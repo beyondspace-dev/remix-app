@@ -54,7 +54,7 @@ test("session boundaries, storage isolation and cleanup", async (t) => {
   const scope = new SubscriptionScope();
   const {
     services: { session, storage },
-  } = createProjectServices("a", scope.lifecycle, (x) => x);
+  } = createProjectServices("a", scope.lifecycle, (x) => x, () => undefined);
   const seen = [];
   session.on("started", () => seen.push(session.id));
   session.start("round-1");
@@ -65,7 +65,12 @@ test("session boundaries, storage isolation and cleanup", async (t) => {
   session.end();
   assert.equal(storage.session.has("hint"), false);
   assert.deepEqual(seen, ["round-1"]);
-  const second = createProjectServices("b", scope.lifecycle, (x) => x).services;
+  const second = createProjectServices(
+    "b",
+    scope.lifecycle,
+    (x) => x,
+    () => undefined,
+  ).services;
   assert.equal(second.storage.project.get("scene"), undefined);
   assert.equal(second.storage.device.get("shared"), true);
   assert.equal(storage.project.get("scene"), "A");
@@ -81,6 +86,7 @@ test("remote capability contains only metadata, validates arguments and expires"
     "a",
     scope.lifecycle,
     (x) => x,
+    () => undefined,
     (data) => sent.push(data),
   );
   let calls = 0;
@@ -109,7 +115,7 @@ test("remote capability contains only metadata, validates arguments and expires"
 test("session changes invalidate queued commands even when the same ID is reused", async (t) => {
   setup(t);
   const scope = new SubscriptionScope();
-  const api = createProjectServices("a", scope.lifecycle, (x) => x);
+  const api = createProjectServices("a", scope.lifecycle, (x) => x, () => undefined);
   const { session, manager } = api.services;
   session.start("round");
   document.hidden = true;

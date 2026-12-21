@@ -102,4 +102,8 @@ export interface RemixLifecycleContext {
 }
 
 /** Effective project constants exposed to mounted project code. */
-export type RemixConstantsContext = Readonly<Record<string, string>>
+export type RemixConstantsContext = RemixProjectTypes extends {
+  constants: infer Values
+}
+  ? Values
+  : Readonly<Record<string, string>>

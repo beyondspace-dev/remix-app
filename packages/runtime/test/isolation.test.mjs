@@ -40,6 +40,10 @@ function createContext(calls, events) {
       stop: note("audio.stop"),
       stopAll: note("audio.stopAll"),
     },
+    images: {
+      preload: record("images.preload"),
+      unload: note("images.unload"),
+    },
     device: {
       camera: { attach: record("camera.attach") },
       screen: {
@@ -138,6 +142,7 @@ test("late calls never reach the Host and are reported once per path", async () 
   void context.mqtt.publish("main", "topic", "late");
   void context.mqtt.publish("main", "topic", "later");
   void context.audio.play("late.wav");
+  void context.images.preload("late.png");
   void context.device.camera.attach({});
   context.device.screen.keepAwake()();
   context.host.panel.buttons.set([]);
@@ -154,6 +159,7 @@ test("late calls never reach the Host and are reported once per path", async () 
   assert.deepEqual(reports, [
     "mqtt.publish",
     "audio.play",
+    "images.preload",
     "device.camera.attach",
     "device.screen.keepAwake",
     "host.panel.buttons.set",

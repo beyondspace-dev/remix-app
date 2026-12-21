@@ -29,6 +29,10 @@ const DEV_HTML = `
             <button type="button" data-screen-power="on">켬</button>
             <button type="button" data-screen-power="off">끔</button>
           </div>
+          <div class="split">
+            <label class="check"><input data-screen-timeout type="checkbox">자동 화면 꺼짐</label>
+            <span class="hint" data-screen-timeout-text></span>
+          </div>
         </section>
         <section>
           <h2>배터리와 네트워크</h2>
@@ -102,6 +106,25 @@ const DEV_HTML = `
             </main>
           </div>
         </div>
+      </div>
+      <div class="vibration remix-dev-panel">
+        <div class="vibration-level">
+          <span>진동</span>
+          <div class="meter" data-vibration role="meter" aria-label="진동 세기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div data-vibration-level></div>
+            <i data-vibration-peak hidden></i>
+          </div>
+          <span data-vibration-text></span>
+          <label class="check"><input data-vibration-sound type="checkbox">소리</label>
+          <button type="button" class="small" data-vibration-edit aria-controls="dev-vibration-editor">편집기</button>
+        </div>
+        <form id="dev-vibration-editor" data-vibration-editor aria-label="진동 패턴 편집기" hidden>
+          <label class="field">패턴 (1~f 세기, _ 멈춤)<input data-vibration-pattern value="fff_ fff__ 999" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+          <label class="field">한 글자 (ms)<input data-vibration-frame type="number" min="1" value="50" required></label>
+          <label class="check"><input data-vibration-repeat type="checkbox">반복</label>
+          <button data-vibration-play>재생</button>
+          <button type="button" data-vibration-copy>복사</button>
+        </form>
       </div>
     </section>
 

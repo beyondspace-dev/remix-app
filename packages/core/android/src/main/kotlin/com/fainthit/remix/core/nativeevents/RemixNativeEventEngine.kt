@@ -68,6 +68,7 @@ class RemixNativeEventEngine(
                         sessionId = sessionId,
                         actions = rule.actions,
                         expiresAt = now + rule.expiresIn,
+                        waitForResume = rule.waitForResume,
                     )
                 }
         }
@@ -110,7 +111,7 @@ class RemixNativeEventEngine(
             val now = SystemClock.elapsedRealtime()
             sequences.removeAll { it.sessionId != sessionId || it.expiresAt <= now || it.index >= it.actions.size }
             val sequence = sequences.firstOrNull {
-                activityResumed || it.actions[it.index].executor != "webview"
+                activityResumed || !it.waitForResume || it.actions[it.index].executor != "webview"
             } ?: return
             current = sequence
             running = true
@@ -257,6 +258,7 @@ class RemixNativeEventEngine(
         val sessionId: Long,
         val actions: List<RemixConfiguredAction>,
         val expiresAt: Long,
+        val waitForResume: Boolean,
         var index: Int = 0,
     )
 

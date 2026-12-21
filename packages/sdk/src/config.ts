@@ -85,6 +85,15 @@ export interface RemixConfig {
   constants?: RemixConstantDefinitions;
 
   /**
+   * Whether project code is checked against the constants of this config and
+   * the files in `resources/`. Defaults to `true`.
+   *
+   * The CLI writes the types to `.remix/types.d.ts`, which must be listed in
+   * `include` of `tsconfig.json`.
+   */
+  types?: boolean | RemixTypesConfig;
+
+  /**
    * Vite configuration merged into the CLI's internal build configuration.
    *
    * The CLI may override settings that would break the remixApp package
@@ -92,6 +101,15 @@ export interface RemixConfig {
    * behavior.
    */
   vite?: ViteConfig;
+}
+
+/** Parts of the project that are type-checked. Each defaults to `true`. */
+export interface RemixTypesConfig {
+  /** Checks names and values read from `context.constants`. */
+  constants?: boolean;
+
+  /** Checks paths of files under `resources/`. */
+  resources?: boolean;
 }
 
 /**
@@ -391,6 +409,10 @@ export interface RemixInputPolicy {
 /**
  * Defines a remixApp source config with TypeScript inference.
  */
-export function defineConfig(config: RemixConfig): RemixConfig {
+export function defineConfig<
+  const Constants extends RemixConstantDefinitions = {},
+>(
+  config: RemixConfig & { constants?: Constants },
+): Omit<RemixConfig, "constants"> & { constants?: Constants } {
   return config;
 }

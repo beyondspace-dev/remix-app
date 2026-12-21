@@ -8,7 +8,7 @@
 
 - Activity가 pause된 동안 낮은 배터리를 감지해 화면을 깨우고 진동
 - MQTT command를 수신하면 native screen 또는 audio action 실행
-- resume 후 Host panel의 상태 text 갱신
+- 화면이 꺼져 있어도 Host panel의 상태 text 갱신
 
 적합하지 않은 예:
 
@@ -67,11 +67,14 @@ export default defineConfig({
 | `when` | 아니요 | event payload 조건. 생략하면 해당 event에 항상 일치 |
 | `actions` | 예 | 순서대로 실행할 하나 이상의 action |
 | `expiresIn` | 아니요 | sequence가 완료되어야 하는 시간. 기본 `10000`ms |
+| `waitForResume` | 아니요 | `true`이면 WebView action을 Activity가 resume될 때까지 보류. 기본 `false` |
 
 지원하는 `on` 값:
 
 ```text
 device:key
+device:screen:on
+device:screen:off
 device:status:battery
 device:status:network
 device:status:screen
@@ -161,6 +164,8 @@ Activity가 inactive여도 즉시 실행할 수 있습니다.
 }
 ```
 
+`args`에는 [`vibrationPattern()`](../guides/device-control.md#문자열로-패턴-작성)의 결과도 쓸 수 있습니다.
+
 ```ts
 {
   type: "device.vibration.stop",
@@ -169,7 +174,7 @@ Activity가 inactive여도 즉시 실행할 수 있습니다.
 
 ### WebView action
 
-Activity가 resume될 때까지 기다린 뒤 JavaScript Host handler에서 실행합니다.
+JavaScript Host handler에서 실행합니다. 기본으로는 화면이 꺼져 Activity가 inactive여도 바로 WebView에 전달합니다. rule에 `waitForResume: true`를 지정하면 Activity가 resume될 때까지 보류합니다.
 
 - `project.reset`
 - `host.panel.buttons.clear`
@@ -182,9 +187,9 @@ Activity가 resume될 때까지 기다린 뒤 JavaScript Host handler에서 실�
 
 ## action 순서와 wake 패턴
 
-각 rule의 action은 작성 순서대로 실행됩니다. WebView action 앞에서 sequence가 멈추면 Activity가 resume될 때까지 뒤 action도 진행하지 않습니다.
+각 rule의 action은 작성 순서대로 실행됩니다. 앞 action이 끝나야 다음 action을 실행합니다. `waitForResume: true`인 rule은 WebView action 앞에서 sequence가 멈추면 Activity가 resume될 때까지 뒤 action도 진행하지 않습니다.
 
-화면을 깨운 뒤 WebView action을 실행하려면 wake를 먼저 둡니다.
+화면이 꺼진 동안 WebView action을 받아도 화면은 꺼진 상태로 유지됩니다. 사용자가 결과를 바로 봐야 한다면 wake를 먼저 둡니다.
 
 ```ts
 actions: [
@@ -196,12 +201,24 @@ actions: [
 ]
 ```
 
+## 화면이 꺼진 동안 WebView 실행
+
+화면이 꺼져 있어도 WebView는 native에서 전달한 event와 action을 바로 처리합니다. 다만 페이지가 hidden 상태가 되어 `setTimeout`, `setInterval`이 점점 드물게 실행되고, 몇 분 뒤에는 화면을 켤 때까지 실행되지 않습니다. `requestAnimationFrame`도 실행되지 않습니다.
+
+그래서 화면이 꺼진 동안 받은 event에서는 timer로 기다리지 않고 판단합니다. 화면을 켜야 하는 경우 `device.screen.wake`를 먼저 호출하면 그 뒤로는 timer가 정상적으로 실행됩니다.
+
+```ts
+context.events.on("mqtt:message", (message) => {
+  if (needsAttention(message)) void context.device.screen.wake();
+});
+```
+
 ## expiresIn
 
 `expiresIn`은 event가 rule에 일치한 시점부터 전체 action sequence에 적용됩니다.
 
 - native action은 inactive 상태에서도 실행할 수 있습니다.
-- WebView action을 기다리는 동안 만료되면 해당 sequence는 폐기됩니다.
+- WebView action이 완료되지 않은 채 만료되면 해당 sequence는 폐기됩니다. `waitForResume: true`이면 resume을 기다리는 시간도 포함됩니다.
 - project reset 또는 교체로 session이 바뀌면 pending sequence도 폐기됩니다.
 - 값은 1 이상의 정수 ms이며 기본값은 `10000`입니다.
 
@@ -244,6 +261,7 @@ CLI build 단계에서 다음 오류를 검사합니다.
 - action별 잘못된 args
 - 비어 있거나 잘못된 matcher
 - 1보다 작은 `expiresIn`
+- boolean이 아닌 `waitForResume`
 
 config가 typecheck를 통과해도 동적으로 생성한 object나 JavaScript config는 runtime validation에서 실패할 수 있습니다. `remix-cli build --unpack`으로 정규화된 `project.json`을 확인할 수 있습니다.
 
@@ -253,7 +271,7 @@ browser dev runtime은 action contract와 일부 기기 동작을 simulation하�
 
 - `inactive`, `resumed`, `always` rule이 각 Activity 상태에서 발생하는지
 - native action의 즉시 실행
-- WebView action의 resume 대기
+- 화면이 꺼진 동안 WebView action 전달과 `waitForResume`의 resume 대기
 - `expiresIn` 만료
 - MQTT foreground 수신
 

@@ -105,7 +105,7 @@ export interface FlowView {
   name: string;
   label: string;
   current: string;
-  states: { id: string; label: string }[];
+  states: { id: string; label: string; disabled: boolean }[];
 }
 
 export function flowsOf(value: unknown): FlowView[] {
@@ -119,7 +119,13 @@ export function flowsOf(value: unknown): FlowView[] {
       current: str(flow.current) ?? "",
       states: flow.states.flatMap((state: unknown) => {
         const id = isRecord(state) && str(state.id);
-        return id ? { id, label: str(state.label) ?? id } : [];
+        return id
+          ? {
+              id,
+              label: str(state.label) ?? id,
+              disabled: state.disabled === true,
+            }
+          : [];
       }),
     };
   });

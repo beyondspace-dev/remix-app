@@ -235,6 +235,19 @@ class RemixCorePlugin : Plugin() {
     private var batteryReceiver: BroadcastReceiver? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var screenReceiver: BroadcastReceiver? = null
+    private var screenWasHeld = false
+    private val screenPowerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                screenWasHeld = implementation.handleScreenOff()
+                emitScreenPower(RemixEventNames.DEVICE_SCREEN_OFF)
+            } else {
+                emitScreenPower(RemixEventNames.DEVICE_SCREEN_ON)
+                vibration.restoreAfterScreenOff(screenWasHeld)
+                screenWasHeld = false
+            }
+        }
+    }
     private var keyboardStatusUpdateCount = 0
     private var batteryStatusRequestedByJs = false
     private var networkStatusRequestedByJs = false
@@ -263,8 +276,16 @@ class RemixCorePlugin : Plugin() {
 
     override fun load() {
         implementation = RemixCore(activity)
+        context.registerReceiver(
+            screenPowerReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            },
+        )
         implementation.installKeyboardInsets(bridge.webView)
         bridge.webView.settings.textZoom = 100
+        bridge.webView.isHapticFeedbackEnabled = false
         runCatching { if(ProjectSlots.recover(context)) RemixDeployServer.markDeployment("rolledBack") }.onFailure { Log.e(TAG,"Recovery failed",it) }
         vibration = RemixVibrationController(context)
         nativeActions = RemixNativeActionRegistry(
@@ -743,6 +764,7 @@ class RemixCorePlugin : Plugin() {
         stopBatteryStatusUpdatesSilently()
         stopNetworkStatusUpdatesSilently()
         stopScreenStatusUpdatesSilently()
+        context.unregisterReceiver(screenPowerReceiver)
         stopKeyboardStatusUpdatesSilently()
         RemixMqttRuntime.removeListener(mqttListener)
         implementation.destroy()
@@ -777,6 +799,14 @@ class RemixCorePlugin : Plugin() {
         val payload = screenStatusObject(implementation.getScreenStatus())
         nativeEventEngine.onEvent(RemixEventNames.DEVICE_STATUS_SCREEN, payload)
         notifyListeners(RemixEventNames.DEVICE_STATUS_SCREEN, payload)
+    }
+
+    private fun emitScreenPower(event: String) {
+        val payload = JSObject().apply {
+            put("held", screenWasHeld)
+        }
+        nativeEventEngine.onEvent(event, payload)
+        notifyListeners(event, payload)
     }
 
     private fun notifyScreenStatus() {

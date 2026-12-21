@@ -6,7 +6,7 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["vite/client"]
+    "types": ["vite/client", "@remixapp/sdk/context"]
   },
-  "include": ["remix.config.ts", "src/**/*.ts"]
+  "include": ["remix.config.ts", ".remix/types.d.ts", "src/**/*.ts"]
 }

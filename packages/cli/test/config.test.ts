@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
+import { createProjectManifest } from "../src/build.js";
 import { loadRemixConfig } from "../src/config.js";
 import { RemixCliError } from "../src/errors.js";
 
@@ -166,5 +167,24 @@ test("checks Constants templates in runtime config", async () => {
   await rejects(
     { ...base, mqtt: { url: "{{Constants.}}" } },
     /malformed Constants template/,
+  );
+});
+
+test("checks waitForResume and defaults it to false", async () => {
+  const rule = { on: "mqtt:message", actions: [{ type: "host.panel.status.clear" }] };
+  const { config } = await loadRemixConfig(
+    await project({
+      ...base,
+      nativeEvents: { rules: [rule, { ...rule, waitForResume: true }] },
+    }),
+  );
+  const rules = createProjectManifest(config).nativeEvents?.rules;
+  assert.deepEqual(
+    rules?.map((item) => item.waitForResume),
+    [false, true],
+  );
+  await rejects(
+    { ...base, nativeEvents: { rules: [{ ...rule, waitForResume: "yes" }] } },
+    /waitForResume" must be a boolean/,
   );
 });

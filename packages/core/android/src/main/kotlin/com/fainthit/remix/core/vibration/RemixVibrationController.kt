@@ -9,6 +9,7 @@ import kotlin.math.roundToInt
 
 class RemixVibrationController(context: Context) {
     private val vibrator = resolveVibrator(context.applicationContext)
+    private var repeating: RemixVibrationEffect.Pattern? = null
 
     internal fun play(effect: RemixVibrationEffect) {
         stop()
@@ -17,10 +18,27 @@ class RemixVibrationController(context: Context) {
             is RemixVibrationEffect.Pattern -> playPattern(effect)
             is RemixVibrationEffect.Preset -> playPreset(effect.preset)
         }
+        repeating = (effect as? RemixVibrationEffect.Pattern)?.takeIf { it.repeat }
     }
 
     fun stop() {
+        repeating = null
         vibrator.cancel()
+    }
+
+    /**
+     * Plays the repeating pattern again from its start, because the system cancels
+     * app vibrations when the screen turns off. When [replay] is false the pattern
+     * is forgotten instead.
+     */
+    fun restoreAfterScreenOff(replay: Boolean) {
+        val pattern = repeating ?: return
+        if (!replay) {
+            repeating = null
+            return
+        }
+        vibrator.cancel()
+        playPattern(pattern)
     }
 
     fun close() {
