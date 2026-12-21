@@ -3,6 +3,7 @@ export type * from "./flow.js";
 export type {
   RemixConstantValues,
   RemixResourcePath,
+  RemixSource,
 } from "./project-types.js";
 export { REMIX_CONTEXT_KEY, REMIX_CREATE_SCOPE } from "./context-key.js";
 export type { RemixHostAppContext, RemixScopeHandle } from "./context-key.js";

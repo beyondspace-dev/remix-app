@@ -13,6 +13,21 @@ export type RemixResourcePath = RemixProjectTypes extends {
   ? Path
   : string;
 
+/**
+ * A path under `resources/`, or the URL of an imported file.
+ *
+ * Written-out text has to be an existing path or look like a URL. Values that
+ * are only known to be strings, such as imported URLs, are accepted as they are.
+ */
+export type RemixSource<Source extends string = string> =
+  | RemixResourcePath
+  | ((string extends Source
+      ? Source
+      : Source extends `/${string}` | `${string}:${string}`
+        ? Source
+        : RemixResourcePath) &
+      Source);
+
 type ConstantText<Definition> = Definition extends {
   type: "select";
   options: ReadonlyArray<infer Option>;

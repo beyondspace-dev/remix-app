@@ -342,6 +342,7 @@ class RemixDevHost implements RemixDevHostController {
         this.options.manifest.projectId ?? this.options.manifest.name,
         subscriptions.lifecycle,
         (path) => new URL("resources/" + path, window.location.href).href,
+        () => this.frame?.document ?? document,
       ).services,
       lifecycle: subscriptions.lifecycle,
       project: {

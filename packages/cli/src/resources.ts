@@ -29,6 +29,7 @@ export async function listResources(cwd: string): Promise<string[]> {
 /**
  * Lets CSS refer to files under `resources/` with `$resources/` or a path.
  * Built CSS uses the packaged file itself, without inlining or copying it.
+ * The URL equals `context.resources.url()`, so preloaded images are reused.
  */
 export function resourceUrlConfig(
   cwd: string,
@@ -59,7 +60,15 @@ export function resourceUrlConfig(
       if (command === "build") fail(message);
       logger?.error(message);
     }
-    return `${toPosix(file)}?no-inline${/#.*$/s.exec(suffix)?.[0] ?? ""}`;
+    const query = command === "build" ? "?no-inline" : "";
+    return toPosix(file) + query + (/#.*$/s.exec(suffix)?.[0] ?? "");
+  }
+
+  function assetsInlineLimit(file: string, content: Buffer) {
+    if (toPosix(file).startsWith(`${toPosix(root)}/`)) return false;
+    const limit = user.build?.assetsInlineLimit;
+    if (typeof limit === "function") return limit(file, content);
+    return limit === undefined ? undefined : content.length < Number(limit);
   }
 
   return {
@@ -82,6 +91,7 @@ export function resourceUrlConfig(
         { find: RESOURCE_URL, replacement: "$&", customResolver: resolve },
       ],
     },
+    ...(command === "serve" ? { build: { assetsInlineLimit } } : {}),
     experimental: {
       renderBuiltUrl(filename, context) {
         if (!filename.startsWith(PACKAGED_PREFIX)) {

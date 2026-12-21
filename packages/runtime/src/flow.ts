@@ -12,6 +12,8 @@ import type {
   RemixVibrationContext,
 } from "@remixapp/sdk";
 import { createAudio } from "./audio.js";
+import { scopeImages } from "./images.js";
+import { createSourceUrl } from "./source.js";
 import {
   createBrightnessControl,
   type BrightnessControl,
@@ -100,7 +102,7 @@ function createScopeContext(
   vibration: OwnedVibration,
   reason: string,
 ): RemixFlowScope {
-  const { device, events, manager, resources, session } = context;
+  const { device, events, images, manager, resources, session } = context;
   const { signal } = scope.lifecycle;
   scope.add(() => brightness.release(scope));
 
@@ -108,7 +110,8 @@ function createScopeContext(
     {
       ...context,
       lifecycle: scope.lifecycle,
-      audio: createAudio(signal, resources.url),
+      audio: createAudio(signal, createSourceUrl(resources.url)),
+      images: scopeImages(signal, images),
       events: {
         on: (type, listener) =>
           scope.add(

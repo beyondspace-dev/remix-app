@@ -26,7 +26,8 @@ Host는 같은 객체를 `mount(container, context)`의 두 번째 인자로도 
 | `context.project` | 현재 프로젝트 metadata, manifest, reset |
 | `context.constants` | Host가 결정한 현재 기기의 Constant 값 |
 | `context.resources` | `.remixprj`의 `resources/` URL 생성 |
-| `context.audio` | `resources/`의 음원 재생 |
+| `context.audio` | 음원 재생 |
+| `context.images` | 이미지 미리 불러오기 |
 | `context.device` | 화면, 상태, 입력, 미디어 볼륨, 진동, 카메라 |
 | `context.events` | 기기 상태, key, lifecycle, MQTT event 구독 |
 | `context.mqtt` | manifest에 선언된 MQTT 상태 확인과 publish |
@@ -93,7 +94,7 @@ video.src = context.resources.url("video/intro.mp4");
 
 ## audio
 
-`resources/` 아래의 음원을 재생합니다. 경로는 `context.resources.url()`과 같은 상대 경로입니다.
+음원을 재생합니다. `resources/` 아래의 파일은 상대 경로로, import한 파일은 URL 그대로 전달합니다.
 
 ```ts
 await context.audio.preload(["audio/voice.wav", "audio/ring.mp3"]);
@@ -104,10 +105,10 @@ if ((await voice.ended) === "finished") showNextScene();
 
 | 메서드 | 설명 |
 | --- | --- |
-| `preload(paths, options?)` | 음원을 디코딩해 메모리에 보관합니다. 모두 준비되면 resolve되고, 하나라도 읽지 못하면 reject됩니다. |
-| `unload(paths?)` | 보관한 음원을 해제합니다. 경로를 생략하면 전부 해제합니다. 재생 중인 소리는 끝까지 나옵니다. |
-| `play(path, options?)` | 재생을 시작하면 `RemixSound`로 resolve됩니다. 파일이 없거나 재생할 수 없으면 reject됩니다. |
-| `stop(path, fadeOut?)` | 해당 경로의 소리를 모두 멈춥니다. |
+| `preload(sources, options?)` | 음원을 디코딩해 메모리에 보관합니다. 모두 준비되면 resolve되고, 하나라도 읽지 못하면 reject됩니다. |
+| `unload(sources?)` | 보관한 음원을 해제합니다. 인자를 생략하면 전부 해제합니다. 재생 중인 소리는 끝까지 나옵니다. |
+| `play(source, options?)` | 재생을 시작하면 `RemixSound`로 resolve됩니다. 파일이 없거나 재생할 수 없으면 reject됩니다. |
+| `stop(source, fadeOut?)` | 해당 파일의 소리를 모두 멈춥니다. |
 | `stopAll(fadeOut?)` | project가 재생한 소리를 모두 멈춥니다. |
 
 `play()` 옵션은 다음과 같습니다.
@@ -127,6 +128,14 @@ if ((await voice.ended) === "finished") showNextScene();
 | `pause()`, `resume()` | 멈춘 위치에서 이어서 재생합니다. |
 | `setVolume(volume, fade?)` | 재생 중 배율을 바꿉니다. `fade`는 변화 시간(ms)입니다. |
 | `stop(fadeOut?)` | 재생을 끝냅니다. |
+
+`src/`의 음원은 `?no-inline`을 붙여 import합니다. 붙이지 않으면 음원이 base64로 JavaScript에 들어갑니다.
+
+```ts
+import RING from "./assets/ring.mp3?no-inline";
+
+await context.audio.play(RING);
+```
 
 project가 종료되면 모든 소리가 자동으로 멈춥니다. 이때 `ended`는 resolve되지 않으므로 `await voice.ended` 다음 단계가 실행되지 않습니다.
 
@@ -156,6 +165,34 @@ await context.audio.preload("audio/button.wav", { unload: "never" });
 - 디코딩한 음원은 스테레오 1초에 약 0.4MB를 차지합니다. 합계가 96MB를 넘으면 콘솔에 경고합니다. 긴 배경음은 미리 불러오지 않는 편이 좋습니다.
 
 기기 전체의 미디어 볼륨은 `context.device.audio`로 조절합니다.
+
+## images
+
+이미지를 화면에 처음 넣을 때 한두 프레임 비어 보이지 않도록 미리 불러옵니다.
+
+```ts
+import BG from "./assets/bg.png?no-inline";
+
+await context.images.preload(["images/ending.png", BG]);
+```
+
+| 메서드 | 설명 |
+| --- | --- |
+| `preload(sources)` | 이미지를 불러오고 디코딩합니다. 모두 준비되면 resolve되고, 하나라도 읽지 못하면 reject됩니다. |
+| `unload(sources?)` | 보관한 이미지를 해제합니다. 인자를 생략하면 전부 해제합니다. |
+
+`preload()`한 뒤에는 `<img>`나 CSS `background`에서 같은 파일을 평소처럼 사용합니다. 요소를 미리 만들어 둘 필요는 없습니다.
+
+```svelte
+<img src={BG} alt="" />
+<div style={`background-image: url("${BG}")`}></div>
+```
+
+- `context.audio`처럼 `resources/` 아래의 상대 경로나 import한 URL을 받습니다.
+- `resources/`의 파일은 `context.resources.url("images/ending.png")`와 CSS의 `url("$resources/images/ending.png")`에 모두 적용됩니다.
+- `src/`의 이미지는 `?no-inline`을 붙여 import합니다. CSS에 직접 적은 `url("./assets/bg.png")`는 빌드할 때 base64로 들어가므로 적용되지 않습니다.
+- 이미 보관한 이미지는 다시 불러오지 않습니다. project가 종료되면 모두 해제하므로 `mount`마다 호출합니다.
+- 빈 프레임은 생기지 않지만, 큰 이미지는 화면에 나오기까지 조금 걸릴 수 있습니다. 이미지를 표시할 크기에 맞게 줄이는 편이 좋습니다.
 
 ## device.screen
 

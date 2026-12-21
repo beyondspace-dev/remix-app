@@ -36,6 +36,7 @@ function setup({ mounted = true } = {}) {
       project: { name: "test", reset: record("reset") },
       resources: { url: (path) => path },
       audio: {},
+      images: {},
       storage: {},
       session: {
         get id() {

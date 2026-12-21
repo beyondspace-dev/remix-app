@@ -329,25 +329,26 @@ export function createAudio(
   }
 
   async function preload(
-    paths: string | string[],
+    sources: string | readonly string[],
     { unload = "afterPlay" }: RemixPreloadOptions,
   ): Promise<void> {
     signal.throwIfAborted();
     await Promise.all(
-      [paths].flat().map((path) => preloadFile(url(path), unload)),
+      [sources].flat().map((source) => preloadFile(url(source), unload)),
     );
     signal.throwIfAborted();
     warnAboutMemory();
   }
 
-  function unload(paths?: string | string[]): void {
+  function unload(sources?: string | readonly string[]): void {
     if (signal.aborted) return;
-    if (paths === undefined) preloaded.clear();
-    else for (const path of [paths].flat()) preloaded.delete(url(path));
+    if (sources === undefined) preloaded.clear();
+    else for (const source of [sources].flat()) preloaded.delete(url(source));
   }
 
   function soundsOf(path: string): Sound[] {
-    return [...sounds].filter((sound) => sound.path === path);
+    const source = url(path);
+    return [...sounds].filter((sound) => sound.url === source);
   }
 
   function stop(path: string, fadeOut?: number): void {

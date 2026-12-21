@@ -74,7 +74,8 @@ function rejectedLines(cwd: string): string[] {
 
 const source = `
 import { context } from "@remixapp/sdk/context";
-const { constants, resources, audio } = context;
+const { constants, resources, audio, images } = context;
+declare const imported: string;
 const host: string = constants.host;
 const volume: string = constants.volume;
 const note: string | undefined = constants.note;
@@ -86,6 +87,10 @@ resources.url("bg image.png");
 audio.preload(["audio/a.wav", "bg image.png"]);
 audio.play("audio/b.wav");
 resources.url("audio");
+audio.play(imported);
+audio.stop("/src/a.wav");
+images.preload(["bg image.png", imported]);
+images.preload(["bg image.png", "bg.png"]);
 `;
 const resources = { "resources/bg image.png": "x", "resources/audio/a.wav": "x" };
 const constants = `constants: {
@@ -108,6 +113,7 @@ test("project code is checked against its constants and resources", async () => 
     "const typo = constants.hots;",
     'audio.play("audio/b.wav");',
     'resources.url("audio");',
+    'images.preload(["bg image.png", "bg.png"]);',
   ]);
 });
 
@@ -174,8 +180,10 @@ test("built CSS uses the packaged resource itself", async () => {
 test("the development server reports a missing resource and keeps going", async () => {
   const cwd = await project({
     "src/style.css": `.a { background: url("$resources/a.png"); }
+      .c { background: url("$resources/c.svg"); }
       .b { background: url("../resources/none.png"); }`,
     "resources/a.png": "x",
+    "resources/c.svg": "<svg/>",
   });
   const errors: string[] = [];
   const ignore = () => undefined;
@@ -202,7 +210,11 @@ test("the development server reports a missing resource and keeps going", async 
   );
   try {
     const result = await server.transformRequest("/src/style.css");
-    assert.match(result!.code, /url\(\\?"\/resources\/a\.png/);
+    const urls = [...result!.code.matchAll(/url\(\\?"([^"\\]*)/g)];
+    assert.deepEqual(
+      urls.map(([, url]) => url),
+      ["/resources/a.png", "/resources/c.svg", "/resources/none.png"],
+    );
     assert.equal(errors.length, 1);
     assert.match(errors[0], /missing resource: resources\/none\.png/);
   } finally {

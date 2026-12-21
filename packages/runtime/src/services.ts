@@ -8,6 +8,8 @@ import type {
 } from "@remixapp/sdk";
 import { createAudio, releaseMountAudio } from "./audio.js";
 import type { FlowView } from "./flow.js";
+import { createImages } from "./images.js";
+import { createSourceUrl } from "./source.js";
 
 function store(prefix: string, signal: AbortSignal): RemixStorage {
   const key = (id: string) => prefix + ":" + id;
@@ -36,10 +38,12 @@ function store(prefix: string, signal: AbortSignal): RemixStorage {
 export function createProjectServices(
   id: string,
   lifecycle: RemixLifecycleContext,
-  url: (path: string) => string,
+  resourceUrl: (path: string) => string,
+  getDocument: () => Document,
   send: (data: Record<string, unknown>) => void = () => {},
 ) {
   const signal = lifecycle.signal;
+  const url = createSourceUrl(resourceUrl);
   const base = "remix:" + encodeURIComponent(id);
   const storage = {
     session: store(base + ":session", signal),
@@ -144,6 +148,7 @@ export function createProjectServices(
     session,
     storage,
     audio: createAudio(signal, url),
+    images: createImages(signal, url, getDocument),
     manager: {
       state: {
         set(value) {

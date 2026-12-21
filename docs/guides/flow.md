@@ -152,7 +152,7 @@ charging: {
 - `scope.manager.commands.register()`로 등록한 명령
 - `scope.device`의 `screen.keepAwake()`, `screen.setBrightness()`, `vibration`, `camera.attach()`
 
-화면 방향, 볼륨, Host panel처럼 되돌릴 대상이 없는 설정은 마지막 값을 유지합니다. `scope.audio.preload()`로 준비한 파일은 프로젝트 전체가 함께 쓰므로 상태가 끝나도 해제되지 않습니다.
+화면 방향, 볼륨, Host panel처럼 되돌릴 대상이 없는 설정은 마지막 값을 유지합니다. `scope.audio.preload()`와 `scope.images.preload()`로 준비한 파일은 프로젝트 전체가 함께 쓰므로 상태가 끝나도 해제되지 않습니다.
 
 > **주의:** `enter` 안에서 `scope` 대신 `context`를 쓰면 상태가 끝나도 정리되지 않습니다. 여러 단계에 걸쳐 나오는 배경 음악은 `context.audio`로, 그 단계에서만 필요한 것은 `scope`로 실행하세요.
 
